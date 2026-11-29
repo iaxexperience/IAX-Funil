@@ -5,9 +5,10 @@ import { Ban, CheckCircle2, Crown, Headset, KeyRound, Loader2, Pencil, Search, T
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { useSales } from '@/features/sales/data';
+import { supabase } from '@/integrations/supabase/client';
 import { Shell, Avatar } from '@/features/sales/shared';
 import { createUser, listUsers, updateUser, type ManagedUser } from './admin';
-import { appRoles, roleDescription, roleLabel, type AppRole } from './roles';
+import { appRoles, roleDescription, roleLabel, toRole, type AppRole } from './roles';
 
 const roleIcon = { admin: Crown, sales: TrendingUp, support: Headset } as const;
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'Nunca');
@@ -33,9 +34,26 @@ export function UsersPage() {
   const [filter, setFilter] = useState<AppRole | ''>('');
   const [editing, setEditing] = useState<ManagedUser | 'new' | null>(null);
 
-  const query = useQuery({ queryKey: ['managed-users'], enabled: !demo, queryFn: () => listUsers() });
-  const list = demo ? demoList : query.data?.ok ? query.data.users : [];
-  const loadError = !demo && query.data && !query.data.ok ? query.data.error : !demo && query.isError ? 'Não foi possível carregar os usuários.' : '';
+  // Lista completa (com e-mail e último acesso) vem do servidor; sem nova tentativa para não ficar "procurando".
+  const query = useQuery({ queryKey: ['managed-users'], enabled: !demo, queryFn: () => listUsers(), retry: false, staleTime: 30_000 });
+  // Enquanto isso (ou se o servidor falhar), mostra na hora o que o navegador já tem: nomes e níveis.
+  const rolesQuery = useQuery({
+    queryKey: ['user-roles-basic'],
+    enabled: !demo,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const r = await supabase.from('user_roles').select('user_id,role');
+      if (r.error) throw r.error;
+      return r.data ?? [];
+    },
+  });
+  const basic: ManagedUser[] = useMemo(() => {
+    const roleBy = new Map((rolesQuery.data ?? []).map((r) => [r.user_id, toRole(r.role)]));
+    return profiles.map((p) => ({ id: p.id, email: p.id === user?.id ? (user?.email ?? '') : '', name: p.name, role: roleBy.get(p.id) ?? 'sales', active: true, confirmed: true, created_at: '', last_sign_in_at: null }));
+  }, [profiles, rolesQuery.data, user]);
+  const serverOk = Boolean(query.data?.ok);
+  const list = demo ? demoList : query.data?.ok ? query.data.users : basic;
+  const serverError = !demo && !query.isLoading && !serverOk ? (query.data && !query.data.ok ? query.data.error : 'O servidor não respondeu.') : '';
 
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -78,11 +96,15 @@ export function UsersPage() {
             <Button size="sm" onClick={() => setEditing('new')}><UserPlus size={15} />Novo usuário</Button>
           </header>
 
-          {loadError ? (
-            <div className="ch-empty"><Ban /><strong>{loadError}</strong><p>Se o erro continuar, confira os segredos do servidor no Cloudflare (SUPABASE_SERVICE_ROLE_KEY).</p></div>
-          ) : !demo && query.isLoading ? (
-            <div className="ch-empty"><Loader2 className="animate-spin" /><p>Carregando usuários…</p></div>
-          ) : !filtered.length ? (
+          {!demo && query.isLoading && <p className="us-note"><Loader2 className="animate-spin" size={14} />Carregando e-mails e último acesso…</p>}
+          {serverError && (
+            <div className="us-note warn">
+              <Ban size={14} />
+              <span><b>Mostrando só nomes e níveis.</b> {serverError} E-mails, último acesso, criar e editar usuários dependem dos segredos do servidor no Cloudflare (SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY e SUPABASE_SERVICE_ROLE_KEY, com tipo <i>Segredo</i>).</span>
+              <Button size="sm" variant="outline" onClick={() => void query.refetch()}>Tentar de novo</Button>
+            </div>
+          )}
+          {!filtered.length ? (
             <div className="ch-empty"><Users /><strong>Nenhum usuário encontrado</strong></div>
           ) : (
             <div className="us-table-wrap">
@@ -92,11 +114,11 @@ export function UsersPage() {
                   {filtered.map((u) => (
                     <tr key={u.id} className={u.active ? '' : 'inactive'}>
                       <td>
-                        <div className="us-user"><Avatar name={u.name || u.email} small /><span><b>{u.name || 'Sem nome'}{u.id === user?.id && <em> (você)</em>}</b><small>{u.email}</small></span></div>
+                        <div className="us-user"><Avatar name={u.name || u.email} small /><span><b>{u.name || 'Sem nome'}{u.id === user?.id && <em> (você)</em>}</b><small>{u.email || (serverOk ? '' : 'e-mail aparece com o servidor configurado')}</small></span></div>
                       </td>
                       <td><RoleBadge role={u.role} /></td>
                       <td>{u.active ? <span className="us-status on"><CheckCircle2 size={13} />Ativo</span> : <span className="us-status off"><Ban size={13} />Desativado</span>}</td>
-                      <td className="us-muted">{when(u.last_sign_in_at)}</td>
+                      <td className="us-muted">{demo || serverOk ? when(u.last_sign_in_at) : '—'}</td>
                       <td>
                         <div className="us-actions">
                           <Button size="icon" variant="ghost" title="Editar" aria-label={`Editar ${u.name}`} onClick={() => setEditing(u)}><Pencil size={15} /></Button>
