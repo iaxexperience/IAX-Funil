@@ -1,5 +1,6 @@
-import { Link } from '@tanstack/react-router';
-import { MessagesSquare, Columns3, CalendarDays, Users, Plug, ShieldCheck, LogOut, LogIn, Plus, MessageCircle, Instagram, AlarmClock, LifeBuoy, Menu, BookOpen } from 'lucide-react';
+import { Link, Navigate } from '@tanstack/react-router';
+import { canAccess, homeFor, roleLabel, type ShellArea } from '@/features/users/roles';
+import { MessagesSquare, Columns3, CalendarDays, Users, Plug, ShieldCheck, LogOut, LogIn, Plus, MessageCircle, Instagram, AlarmClock, LifeBuoy, Menu, BookOpen, UserCog } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useSales } from './data';
 import { supabase } from '@/integrations/supabase/client';
@@ -51,7 +52,7 @@ export function Icp({ criteria }: { criteria: unknown }) {
   );
 }
 
-type Area = 'Inbox' | 'CRM' | 'Funil' | 'Agenda' | 'Chamados' | 'API de chamados' | 'Integrações';
+type Area = ShellArea;
 
 const subtitles: Record<Area, string> = {
   Inbox: '',
@@ -60,11 +61,12 @@ const subtitles: Record<Area, string> = {
   Agenda: 'Seu próximo passo começa aqui.',
   Chamados: 'Chamados abertos pelo FindFlow, Pulse e demais sistemas da IAX.',
   'API de chamados': 'Como os sistemas da IAX abrem e acompanham chamados aqui.',
+  Usuários: 'Cadastre a equipe e defina o nível de acesso de cada pessoa.',
   Integrações: 'Conecte os canais onde seus clientes já estão.',
 };
 
 export function Shell({ area, children, onNew, newLabel }: { area: Area; children: ReactNode; onNew: () => void; newLabel?: string }) {
-  const { user, demo, leads, profiles, admin } = useSales();
+  const { user, demo, leads, profiles, role } = useSales();
   const { unread: ticketUnread } = useTicketNotices();
   const [menuOpen, setMenuOpen] = useState(false);
   const profile = profiles.find((p) => p.id === user?.id);
@@ -73,14 +75,21 @@ export function Shell({ area, children, onNew, newLabel }: { area: Area; childre
   const pending = leads.filter((l) => l.next_at && new Date(l.next_at).getTime() < Date.now()).length;
   const close = () => setMenuOpen(false);
   const link = (target: Area) => `side-link ${area === target ? 'active' : ''}`;
+  const can = (target: Area) => canAccess(role, target);
+  const sales = can('Inbox');
+  const support = can('Chamados');
+
+  // Área fora do nível do usuário: leva para a tela inicial do nível dele.
+  if (!can(area)) return <Navigate to={homeFor(role)} replace />;
 
   return (
     <div className={`app-shell side-shell ${menuOpen ? 'menu-open' : ''}`}>
       <aside className="sidebar" aria-label="Menu lateral">
-        <Link to="/inbox" search={{}} className="sidebar-brand" aria-label="Ir para Conversas" onClick={close}>
+        <Link to={homeFor(role)} className="sidebar-brand" aria-label="Ir para a tela inicial" onClick={close}>
           <Brand light />
         </Link>
         <nav className="sidebar-nav" aria-label="Menu principal">
+          {sales && <>
           <span className="side-group">Vendas</span>
           <Link to="/inbox" search={{}} className={link('Inbox')} onClick={close}>
             <MessagesSquare size={18} /><span>Conversas</span>{unread > 0 && <span className="side-badge">{unread}</span>}
@@ -94,6 +103,8 @@ export function Shell({ area, children, onNew, newLabel }: { area: Area; childre
           <Link to="/agenda" className={link('Agenda')} onClick={close}>
             <CalendarDays size={18} /><span>Agenda</span>{pending > 0 && <span className="side-badge">{pending}</span>}
           </Link>
+          </>}
+          {support && <>
           <span className="side-group">Suporte</span>
           <Link to="/chamados" search={{}} className={link('Chamados')} onClick={close}>
             <LifeBuoy size={18} /><span>Chamados</span>{ticketUnread > 0 && <span className="side-badge">{ticketUnread > 99 ? '99+' : ticketUnread}</span>}
@@ -101,16 +112,25 @@ export function Shell({ area, children, onNew, newLabel }: { area: Area; childre
           <Link to="/api-chamados" className={link('API de chamados')} onClick={close}>
             <BookOpen size={18} /><span>API de chamados</span>
           </Link>
+          </>}
+          {sales && <>
           <span className="side-group">Canais</span>
           <Link to="/integracoes" className={link('Integrações')} onClick={close}>
             <Plug size={18} /><span>Integrações</span>
           </Link>
+          </>}
+          {can('Usuários') && <>
+          <span className="side-group">Administração</span>
+          <Link to="/usuarios" className={link('Usuários')} onClick={close}>
+            <UserCog size={18} /><span>Usuários</span>
+          </Link>
+          </>}
         </nav>
         <div className="sidebar-foot">
           <Avatar name={name} small />
           <div className="sidebar-user">
             <b>{name}</b>
-            <small>{demo ? 'Demonstração' : admin ? 'Administrador' : 'Comercial'}</small>
+            <small>{demo ? 'Demonstração' : roleLabel[role]}</small>
           </div>
           {demo ? (
             <Link to="/auth" className="top-icon" title="Entrar na sua conta">
@@ -140,11 +160,13 @@ export function Shell({ area, children, onNew, newLabel }: { area: Area; childre
               <Plus size={15} />
               <span className="top-text">{newLabel ?? (area === 'Agenda' ? 'Nova atividade' : 'Novo lead')}</span>
             </Button>
+            {sales && (
             <Link to="/agenda" className="top-icon" title="Ações atrasadas">
               <AlarmClock size={19} />
               {pending > 0 && <span className="top-badge">{pending}</span>}
             </Link>
-            <TicketNotificationBell />
+            )}
+            {support && <TicketNotificationBell />}
           </div>
         </header>
         <main className="workspace">

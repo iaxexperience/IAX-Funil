@@ -102,7 +102,8 @@ function Fields({ rows }: { rows: [string, string, string, string?][] }) {
 }
 
 export function ApiDocsPage() {
-  const { admin, demo } = useSales();
+  const { role, demo } = useSales();
+  const canManageKeys = role === 'admin' || role === 'support';
   const [lang, setLang] = useState<'curl' | 'js' | 'python' | 'php'>('curl');
   const origin = typeof window === 'undefined' ? 'https://SEU-DOMINIO' : window.location.origin;
   const base = `${origin}/api/public/v1`;
@@ -390,11 +391,11 @@ $chamado = $res->json('data'); // ['number' => 1012, 'status' => 'aberto', ...]`
             <p>Cada sistema recebe uma chave própria. A chave completa aparece uma única vez, na criação ou renovação — guarde-a no cofre de segredos do servidor do sistema.</p>
             <p className="apd-muted">Identificadores sugeridos: {knownSystems.map((k) => <code key={k.system}>{k.system}</code>)}</p>
             {demo ? (
-              <p className="apd-callout">Entre com uma conta de administrador para criar e revogar chaves.</p>
-            ) : admin ? (
+              <p className="apd-callout">Entre com uma conta de Proprietário ou de Chamados e API para criar e revogar chaves.</p>
+            ) : canManageKeys ? (
               <ApiKeys />
             ) : (
-              <p className="apd-callout">Somente administradores criam, renovam e revogam chaves. Peça a um administrador da IAX.</p>
+              <p className="apd-callout">Somente o Proprietário e o nível Chamados e API criam, renovam e revogam chaves.</p>
             )}
           </Section>
 

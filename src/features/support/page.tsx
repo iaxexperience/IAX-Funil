@@ -65,7 +65,8 @@ function isMissingTable(error: unknown) {
 }
 
 export function SupportPage() {
-  const { demo, user, profiles, admin } = useSales();
+  const { demo, user, profiles, role } = useSales();
+  const canAssign = role === 'admin' || role === 'support';
   const search = routeApi.useSearch();
   const navigate = routeApi.useNavigate();
   const queryClient = useQueryClient();
@@ -441,7 +442,7 @@ export function SupportPage() {
               ticket={selected}
               events={events}
               loading={!demo && eventsQuery.isLoading}
-              admin={admin}
+              admin={canAssign}
               profiles={profiles}
               onBack={() => setSearch({ ticket: undefined })}
               onUpdate={(patch) => updateTicket(selected, patch)}

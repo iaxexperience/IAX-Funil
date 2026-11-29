@@ -2220,3 +2220,57 @@ html:has(.sk) { scroll-behavior:smooth; scroll-padding-top:96px; }
   .ch-toolbar { justify-content:stretch; }
   .ch-toolbar > * { flex:1; }
 }
+
+/* ===================== Usuários e níveis de acesso ===================== */
+.us-page { flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:16px; padding:16px 20px 28px; }
+.us-levels { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.us-level { display:flex; align-items:center; gap:12px; padding:14px 16px; border-radius:12px; border:1px solid var(--border); background:var(--card); text-align:left; cursor:pointer; transition:border-color .15s, box-shadow .15s; }
+.us-level:hover { border-color:var(--primary); }
+.us-level.on { border-color:var(--primary); box-shadow:0 0 0 2px color-mix(in oklch, var(--primary) 25%, transparent); }
+.us-level-icon { width:40px; height:40px; flex-shrink:0; border-radius:10px; display:grid; place-items:center; }
+.us-level.admin .us-level-icon { background:oklch(0.95 0.06 85); color:oklch(0.5 0.13 70); }
+.us-level.sales .us-level-icon { background:oklch(0.94 0.05 255); color:oklch(0.45 0.17 260); }
+.us-level.support .us-level-icon { background:oklch(0.94 0.05 290); color:oklch(0.45 0.17 290); }
+.us-level-text { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.us-level-text b { font-size:14px; }
+.us-level-text small { font-size:11.5px; color:var(--muted-foreground); line-height:1.35; }
+.us-level strong { font-size:24px; line-height:1; }
+.us-card { border:1px solid var(--border); border-radius:12px; background:var(--card); overflow:hidden; }
+.us-toolbar { display:flex; align-items:center; gap:10px; padding:12px; border-bottom:1px solid var(--border); }
+.us-toolbar .ch-search { flex:1; grid-column:auto; }
+.us-table-wrap { overflow-x:auto; }
+.us-table { width:100%; border-collapse:collapse; font-size:13px; }
+.us-table th { text-align:left; padding:10px 14px; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted-foreground); background:var(--muted); white-space:nowrap; }
+.us-table td { padding:10px 14px; border-top:1px solid var(--border); vertical-align:middle; }
+.us-table tr.inactive td { opacity:.6; }
+.us-user { display:flex; align-items:center; gap:10px; min-width:200px; }
+.us-user span { display:flex; flex-direction:column; min-width:0; }
+.us-user b { font-size:13.5px; }
+.us-user em { font-style:normal; font-weight:500; color:var(--muted-foreground); }
+.us-user small { color:var(--muted-foreground); font-size:12px; overflow-wrap:anywhere; }
+.us-role { display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:20px; font-size:11.5px; font-weight:650; white-space:nowrap; }
+.us-role.admin { background:oklch(0.95 0.06 85); color:oklch(0.48 0.13 70); }
+.us-role.sales { background:oklch(0.94 0.05 255); color:oklch(0.45 0.17 260); }
+.us-role.support { background:oklch(0.94 0.05 290); color:oklch(0.45 0.17 290); }
+.us-status { display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:600; white-space:nowrap; }
+.us-status.on { color:oklch(0.5 0.13 150); }
+.us-status.off { color:var(--muted-foreground); }
+.us-muted { color:var(--muted-foreground); font-size:12px; white-space:nowrap; }
+.us-actions { display:flex; justify-content:flex-end; gap:2px; }
+.us-form { display:flex; flex-direction:column; gap:12px; }
+.us-form .field input { width:100%; border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-size:13px; background:var(--background); }
+.us-role-pick { border:0; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
+.us-role-pick legend { font-size:12px; font-weight:600; color:var(--muted-foreground); margin-bottom:6px; }
+.us-role-option { display:flex; align-items:flex-start; gap:10px; padding:10px 12px; border:1px solid var(--border); border-radius:10px; cursor:pointer; background:var(--background); }
+.us-role-option.on { border-color:var(--primary); background:color-mix(in oklch, var(--primary) 6%, transparent); }
+.us-role-option input { margin-top:3px; accent-color:var(--primary); }
+.us-role-option svg { flex-shrink:0; margin-top:1px; color:var(--primary); }
+.us-role-option span { display:flex; flex-direction:column; gap:2px; }
+.us-role-option b { font-size:13.5px; }
+.us-role-option small { font-size:12px; color:var(--muted-foreground); line-height:1.35; }
+.us-role-pick:disabled .us-role-option { cursor:not-allowed; opacity:.7; }
+@media (max-width:900px) {
+  .us-page { padding:12px; }
+  .us-levels { grid-template-columns:1fr; }
+  .us-toolbar { flex-wrap:wrap; }
+}

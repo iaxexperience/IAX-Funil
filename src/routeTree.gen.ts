@@ -19,6 +19,7 @@ import { Route as FunilRouteImport } from './routes/funil'
 import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as IntegracoesRouteImport } from './routes/integracoes'
 import { Route as SiteRouteImport } from './routes/site'
+import { Route as UsuariosRouteImport } from './routes/usuarios'
 import { Route as ApiPublicV1ChamadosRouteImport } from './routes/api/public/v1/chamados'
 import { Route as ApiPublicV1HealthRouteImport } from './routes/api/public/v1/health'
 import { Route as ApiPublicV1NotificacoesRouteImport } from './routes/api/public/v1/notificacoes'
@@ -75,6 +76,11 @@ const SiteRoute = SiteRouteImport.update({
   path: '/site',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UsuariosRoute = UsuariosRouteImport.update({
+  id: '/usuarios',
+  path: '/usuarios',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicV1ChamadosRoute = ApiPublicV1ChamadosRouteImport.update({
   id: '/api/public/v1/chamados',
   path: '/api/public/v1/chamados',
@@ -113,6 +119,7 @@ export interface FileRoutesByFullPath {
   '/inbox': typeof InboxRoute
   '/integracoes': typeof IntegracoesRoute
   '/site': typeof SiteRoute
+  '/usuarios': typeof UsuariosRoute
   '/api/public/v1/chamados': typeof ApiPublicV1ChamadosRouteWithChildren
   '/api/public/v1/health': typeof ApiPublicV1HealthRoute
   '/api/public/v1/notificacoes': typeof ApiPublicV1NotificacoesRoute
@@ -130,6 +137,7 @@ export interface FileRoutesByTo {
   '/inbox': typeof InboxRoute
   '/integracoes': typeof IntegracoesRoute
   '/site': typeof SiteRoute
+  '/usuarios': typeof UsuariosRoute
   '/api/public/v1/chamados': typeof ApiPublicV1ChamadosRouteWithChildren
   '/api/public/v1/health': typeof ApiPublicV1HealthRoute
   '/api/public/v1/notificacoes': typeof ApiPublicV1NotificacoesRoute
@@ -148,6 +156,7 @@ export interface FileRoutesById {
   '/inbox': typeof InboxRoute
   '/integracoes': typeof IntegracoesRoute
   '/site': typeof SiteRoute
+  '/usuarios': typeof UsuariosRoute
   '/api/public/v1/chamados': typeof ApiPublicV1ChamadosRouteWithChildren
   '/api/public/v1/health': typeof ApiPublicV1HealthRoute
   '/api/public/v1/notificacoes': typeof ApiPublicV1NotificacoesRoute
@@ -167,6 +176,7 @@ export interface FileRouteTypes {
     | '/inbox'
     | '/integracoes'
     | '/site'
+    | '/usuarios'
     | '/api/public/v1/chamados'
     | '/api/public/v1/health'
     | '/api/public/v1/notificacoes'
@@ -184,6 +194,7 @@ export interface FileRouteTypes {
     | '/inbox'
     | '/integracoes'
     | '/site'
+    | '/usuarios'
     | '/api/public/v1/chamados'
     | '/api/public/v1/health'
     | '/api/public/v1/notificacoes'
@@ -201,6 +212,7 @@ export interface FileRouteTypes {
     | '/inbox'
     | '/integracoes'
     | '/site'
+    | '/usuarios'
     | '/api/public/v1/chamados'
     | '/api/public/v1/health'
     | '/api/public/v1/notificacoes'
@@ -219,6 +231,7 @@ export interface RootRouteChildren {
   InboxRoute: typeof InboxRoute
   IntegracoesRoute: typeof IntegracoesRoute
   SiteRoute: typeof SiteRoute
+  UsuariosRoute: typeof UsuariosRoute
   ApiPublicV1ChamadosRoute: typeof ApiPublicV1ChamadosRouteWithChildren
   ApiPublicV1HealthRoute: typeof ApiPublicV1HealthRoute
   ApiPublicV1NotificacoesRoute: typeof ApiPublicV1NotificacoesRoute
@@ -296,6 +309,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SiteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/usuarios': {
+      id: '/usuarios'
+      path: '/usuarios'
+      fullPath: '/usuarios'
+      preLoaderRoute: typeof UsuariosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/chamados': {
       id: '/api/public/v1/chamados'
       path: '/api/public/v1/chamados'
@@ -369,6 +389,7 @@ const rootRouteChildren: RootRouteChildren = {
   InboxRoute: InboxRoute,
   IntegracoesRoute: IntegracoesRoute,
   SiteRoute: SiteRoute,
+  UsuariosRoute: UsuariosRoute,
   ApiPublicV1ChamadosRoute: ApiPublicV1ChamadosRouteWithChildren,
   ApiPublicV1HealthRoute: ApiPublicV1HealthRoute,
   ApiPublicV1NotificacoesRoute: ApiPublicV1NotificacoesRoute,
