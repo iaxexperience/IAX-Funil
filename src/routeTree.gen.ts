@@ -20,6 +20,7 @@ import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as IntegracoesRouteImport } from './routes/integracoes'
 import { Route as SiteRouteImport } from './routes/site'
 import { Route as ApiPublicV1ChamadosRouteImport } from './routes/api/public/v1/chamados'
+import { Route as ApiPublicV1HealthRouteImport } from './routes/api/public/v1/health'
 import { Route as ApiPublicV1NotificacoesRouteImport } from './routes/api/public/v1/notificacoes'
 import { Route as ApiPublicV1ChamadosIdRouteImport } from './routes/api/public/v1/chamados.$id'
 import { Route as ApiPublicV1ChamadosIdMensagensRouteImport } from './routes/api/public/v1/chamados.$id.mensagens'
@@ -79,6 +80,11 @@ const ApiPublicV1ChamadosRoute = ApiPublicV1ChamadosRouteImport.update({
   path: '/api/public/v1/chamados',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicV1HealthRoute = ApiPublicV1HealthRouteImport.update({
+  id: '/api/public/v1/health',
+  path: '/api/public/v1/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicV1NotificacoesRoute = ApiPublicV1NotificacoesRouteImport.update({
   id: '/api/public/v1/notificacoes',
   path: '/api/public/v1/notificacoes',
@@ -108,6 +114,7 @@ export interface FileRoutesByFullPath {
   '/integracoes': typeof IntegracoesRoute
   '/site': typeof SiteRoute
   '/api/public/v1/chamados': typeof ApiPublicV1ChamadosRouteWithChildren
+  '/api/public/v1/health': typeof ApiPublicV1HealthRoute
   '/api/public/v1/notificacoes': typeof ApiPublicV1NotificacoesRoute
   '/api/public/v1/chamados/$id': typeof ApiPublicV1ChamadosIdRouteWithChildren
   '/api/public/v1/chamados/$id/mensagens': typeof ApiPublicV1ChamadosIdMensagensRoute
@@ -124,6 +131,7 @@ export interface FileRoutesByTo {
   '/integracoes': typeof IntegracoesRoute
   '/site': typeof SiteRoute
   '/api/public/v1/chamados': typeof ApiPublicV1ChamadosRouteWithChildren
+  '/api/public/v1/health': typeof ApiPublicV1HealthRoute
   '/api/public/v1/notificacoes': typeof ApiPublicV1NotificacoesRoute
   '/api/public/v1/chamados/$id': typeof ApiPublicV1ChamadosIdRouteWithChildren
   '/api/public/v1/chamados/$id/mensagens': typeof ApiPublicV1ChamadosIdMensagensRoute
@@ -141,6 +149,7 @@ export interface FileRoutesById {
   '/integracoes': typeof IntegracoesRoute
   '/site': typeof SiteRoute
   '/api/public/v1/chamados': typeof ApiPublicV1ChamadosRouteWithChildren
+  '/api/public/v1/health': typeof ApiPublicV1HealthRoute
   '/api/public/v1/notificacoes': typeof ApiPublicV1NotificacoesRoute
   '/api/public/v1/chamados/$id': typeof ApiPublicV1ChamadosIdRouteWithChildren
   '/api/public/v1/chamados/$id/mensagens': typeof ApiPublicV1ChamadosIdMensagensRoute
@@ -159,6 +168,7 @@ export interface FileRouteTypes {
     | '/integracoes'
     | '/site'
     | '/api/public/v1/chamados'
+    | '/api/public/v1/health'
     | '/api/public/v1/notificacoes'
     | '/api/public/v1/chamados/$id'
     | '/api/public/v1/chamados/$id/mensagens'
@@ -175,6 +185,7 @@ export interface FileRouteTypes {
     | '/integracoes'
     | '/site'
     | '/api/public/v1/chamados'
+    | '/api/public/v1/health'
     | '/api/public/v1/notificacoes'
     | '/api/public/v1/chamados/$id'
     | '/api/public/v1/chamados/$id/mensagens'
@@ -191,6 +202,7 @@ export interface FileRouteTypes {
     | '/integracoes'
     | '/site'
     | '/api/public/v1/chamados'
+    | '/api/public/v1/health'
     | '/api/public/v1/notificacoes'
     | '/api/public/v1/chamados/$id'
     | '/api/public/v1/chamados/$id/mensagens'
@@ -208,6 +220,7 @@ export interface RootRouteChildren {
   IntegracoesRoute: typeof IntegracoesRoute
   SiteRoute: typeof SiteRoute
   ApiPublicV1ChamadosRoute: typeof ApiPublicV1ChamadosRouteWithChildren
+  ApiPublicV1HealthRoute: typeof ApiPublicV1HealthRoute
   ApiPublicV1NotificacoesRoute: typeof ApiPublicV1NotificacoesRoute
 }
 
@@ -290,6 +303,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1ChamadosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/health': {
+      id: '/api/public/v1/health'
+      path: '/api/public/v1/health'
+      fullPath: '/api/public/v1/health'
+      preLoaderRoute: typeof ApiPublicV1HealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/notificacoes': {
       id: '/api/public/v1/notificacoes'
       path: '/api/public/v1/notificacoes'
@@ -350,6 +370,7 @@ const rootRouteChildren: RootRouteChildren = {
   IntegracoesRoute: IntegracoesRoute,
   SiteRoute: SiteRoute,
   ApiPublicV1ChamadosRoute: ApiPublicV1ChamadosRouteWithChildren,
+  ApiPublicV1HealthRoute: ApiPublicV1HealthRoute,
   ApiPublicV1NotificacoesRoute: ApiPublicV1NotificacoesRoute,
 }
 export const routeTree = rootRouteImport

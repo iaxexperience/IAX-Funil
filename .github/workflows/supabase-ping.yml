@@ -1,0 +1,29 @@
+# Ping diário para o Supabase gratuito não pausar por inatividade (pausa após 7 dias sem uso).
+# Chama o endpoint de saúde do site, que faz uma consulta leve no banco. Não usa nenhuma chave.
+name: Ping diário do Supabase
+
+on:
+  schedule:
+    - cron: "0 11 * * *" # todo dia às 08:00 (horário de Brasília)
+  workflow_dispatch: # permite rodar manualmente em Actions → "Run workflow"
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping no banco pelo site
+        env:
+          HEALTH_URL: https://iax-funil.maxrangelformiga.workers.dev/api/public/v1/health
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o body.json -w "%{http_code}" --max-time 30 "$HEALTH_URL" || echo 000)
+            echo "Tentativa $i: HTTP $code"; cat body.json 2>/dev/null; echo
+            if [ "$code" = "200" ]; then echo "✅ Supabase ativo"; exit 0; fi
+            sleep 20
+          done
+          echo "::error::O ping falhou. Verifique o site e o Supabase (o projeto pode estar pausado)."
+          exit 1
