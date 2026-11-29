@@ -16,8 +16,19 @@ export async function authenticate(request: Request): Promise<{ client: ApiClien
   const key = match?.[1];
   if (!key) return { response: apiError(401, 'unauthorized', 'Envie a chave do sistema no cabeçalho Authorization: Bearer.') };
   const hash = await sha256Hex(key);
-  const { data, error } = await supabaseAdmin.from('api_clients').select('id,system,name,key_prefix,active,created_at,last_used_at').eq('key_hash', hash).maybeSingle();
-  if (error) return { response: apiError(503, 'unavailable', 'Serviço de chamados indisponível.') };
+  let found;
+  try {
+    found = await supabaseAdmin.from('api_clients').select('id,system,name,key_prefix,active,created_at,last_used_at').eq('key_hash', hash).maybeSingle();
+  } catch (e) {
+    // Ex.: SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY ausentes no servidor. Não expõe detalhes ao cliente.
+    console.error('[api/chamados] configuração do servidor', e instanceof Error ? e.message : e);
+    return { response: apiError(503, 'server_not_configured', 'Serviço de chamados indisponível: servidor sem configuração do banco.') };
+  }
+  const { data, error } = found;
+  if (error) {
+    console.error('[api/chamados] auth', error.code, error.message);
+    return { response: apiError(503, 'unavailable', 'Serviço de chamados indisponível.') };
+  }
   if (!data?.active) return { response: apiError(401, 'unauthorized', 'Chave inválida ou revogada.') };
   // Await: unconsumed query builders never execute and background work can be cancelled.
   await supabaseAdmin.from('api_clients').update({ last_used_at: new Date().toISOString() }).eq('id', data.id);
