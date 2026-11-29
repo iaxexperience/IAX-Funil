@@ -18,6 +18,7 @@ import { Route as CrmRouteImport } from './routes/crm'
 import { Route as FunilRouteImport } from './routes/funil'
 import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as IntegracoesRouteImport } from './routes/integracoes'
+import { Route as RelatoriosRouteImport } from './routes/relatorios'
 import { Route as SiteRouteImport } from './routes/site'
 import { Route as UsuariosRouteImport } from './routes/usuarios'
 import { Route as ApiPublicV1ChamadosRouteImport } from './routes/api/public/v1/chamados'
@@ -71,6 +72,11 @@ const IntegracoesRoute = IntegracoesRouteImport.update({
   path: '/integracoes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RelatoriosRoute = RelatoriosRouteImport.update({
+  id: '/relatorios',
+  path: '/relatorios',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SiteRoute = SiteRouteImport.update({
   id: '/site',
   path: '/site',
@@ -118,6 +124,7 @@ export interface FileRoutesByFullPath {
   '/funil': typeof FunilRoute
   '/inbox': typeof InboxRoute
   '/integracoes': typeof IntegracoesRoute
+  '/relatorios': typeof RelatoriosRoute
   '/site': typeof SiteRoute
   '/usuarios': typeof UsuariosRoute
   '/api/public/v1/chamados': typeof ApiPublicV1ChamadosRouteWithChildren
@@ -136,6 +143,7 @@ export interface FileRoutesByTo {
   '/funil': typeof FunilRoute
   '/inbox': typeof InboxRoute
   '/integracoes': typeof IntegracoesRoute
+  '/relatorios': typeof RelatoriosRoute
   '/site': typeof SiteRoute
   '/usuarios': typeof UsuariosRoute
   '/api/public/v1/chamados': typeof ApiPublicV1ChamadosRouteWithChildren
@@ -155,6 +163,7 @@ export interface FileRoutesById {
   '/funil': typeof FunilRoute
   '/inbox': typeof InboxRoute
   '/integracoes': typeof IntegracoesRoute
+  '/relatorios': typeof RelatoriosRoute
   '/site': typeof SiteRoute
   '/usuarios': typeof UsuariosRoute
   '/api/public/v1/chamados': typeof ApiPublicV1ChamadosRouteWithChildren
@@ -175,6 +184,7 @@ export interface FileRouteTypes {
     | '/funil'
     | '/inbox'
     | '/integracoes'
+    | '/relatorios'
     | '/site'
     | '/usuarios'
     | '/api/public/v1/chamados'
@@ -193,6 +203,7 @@ export interface FileRouteTypes {
     | '/funil'
     | '/inbox'
     | '/integracoes'
+    | '/relatorios'
     | '/site'
     | '/usuarios'
     | '/api/public/v1/chamados'
@@ -211,6 +222,7 @@ export interface FileRouteTypes {
     | '/funil'
     | '/inbox'
     | '/integracoes'
+    | '/relatorios'
     | '/site'
     | '/usuarios'
     | '/api/public/v1/chamados'
@@ -230,6 +242,7 @@ export interface RootRouteChildren {
   FunilRoute: typeof FunilRoute
   InboxRoute: typeof InboxRoute
   IntegracoesRoute: typeof IntegracoesRoute
+  RelatoriosRoute: typeof RelatoriosRoute
   SiteRoute: typeof SiteRoute
   UsuariosRoute: typeof UsuariosRoute
   ApiPublicV1ChamadosRoute: typeof ApiPublicV1ChamadosRouteWithChildren
@@ -300,6 +313,13 @@ declare module '@tanstack/react-router' {
       path: '/integracoes'
       fullPath: '/integracoes'
       preLoaderRoute: typeof IntegracoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/relatorios': {
+      id: '/relatorios'
+      path: '/relatorios'
+      fullPath: '/relatorios'
+      preLoaderRoute: typeof RelatoriosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/site': {
@@ -388,6 +408,7 @@ const rootRouteChildren: RootRouteChildren = {
   FunilRoute: FunilRoute,
   InboxRoute: InboxRoute,
   IntegracoesRoute: IntegracoesRoute,
+  RelatoriosRoute: RelatoriosRoute,
   SiteRoute: SiteRoute,
   UsuariosRoute: UsuariosRoute,
   ApiPublicV1ChamadosRoute: ApiPublicV1ChamadosRouteWithChildren,

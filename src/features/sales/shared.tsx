@@ -1,6 +1,6 @@
 import { Link, Navigate } from '@tanstack/react-router';
 import { canAccess, homeFor, roleLabel, type ShellArea } from '@/features/users/roles';
-import { MessagesSquare, Columns3, CalendarDays, Users, Plug, ShieldCheck, LogOut, LogIn, Plus, MessageCircle, Instagram, AlarmClock, LifeBuoy, Menu, BookOpen, UserCog } from 'lucide-react';
+import { MessagesSquare, Columns3, CalendarDays, Users, Plug, ShieldCheck, LogOut, LogIn, Plus, MessageCircle, Instagram, AlarmClock, LifeBuoy, Menu, BookOpen, UserCog, BarChart3 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useSales } from './data';
 import { supabase } from '@/integrations/supabase/client';
@@ -62,6 +62,7 @@ const subtitles: Record<Area, string> = {
   Chamados: 'Chamados abertos pelo FindFlow, Pulse e demais sistemas da IAX.',
   'API de chamados': 'Como os sistemas da IAX abrem e acompanham chamados aqui.',
   Usuários: 'Cadastre a equipe e defina o nível de acesso de cada pessoa.',
+  Relatórios: 'Funil de vendas, agenda e chamados por período e responsável.',
   Integrações: 'Conecte os canais onde seus clientes já estão.',
 };
 
@@ -119,6 +120,10 @@ export function Shell({ area, children, onNew, newLabel }: { area: Area; childre
             <Plug size={18} /><span>Integrações</span>
           </Link>
           </>}
+          <span className="side-group">Análise</span>
+          <Link to="/relatorios" search={{}} className={link('Relatórios')} onClick={close}>
+            <BarChart3 size={18} /><span>Relatórios</span>
+          </Link>
           {can('Usuários') && <>
           <span className="side-group">Administração</span>
           <Link to="/usuarios" className={link('Usuários')} onClick={close}>
