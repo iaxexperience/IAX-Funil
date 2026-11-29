@@ -1,27 +1,66 @@
-import { useEffect, useMemo, useState } from 'react';
-import { getRouteApi } from '@tanstack/react-router';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
-import { ArrowLeft, Sparkles, Building2, Lock, Mail, Phone, Search, Send, Ticket as TicketIcon, User, AlertTriangle, Inbox } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { supabase } from '@/integrations/supabase/client';
-import { useSales } from '@/features/sales/data';
-import { Shell } from '@/features/sales/shared';
-import { useTicketNotices } from './data';
-import { demoEvents, demoTickets } from './demo';
-import { TriageDialog } from './triage-panel';
-import { knownSystems, priorityLabel, statusLabel, ticketPriorities, ticketStatuses, type Ticket, type TicketEvent, type TicketPriority, type TicketStatus } from './model';
+import { useEffect, useMemo, useState } from "react";
+import { getRouteApi } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import {
+  ArrowLeft,
+  Sparkles,
+  Building2,
+  Lock,
+  Mail,
+  Phone,
+  Search,
+  Send,
+  Ticket as TicketIcon,
+  User,
+  AlertTriangle,
+  Inbox,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
+import { useSales } from "@/features/sales/data";
+import { Shell } from "@/features/sales/shared";
+import { useTicketNotices } from "./data";
+import { demoEvents, demoTickets } from "./demo";
+import { TriageDialog } from "./triage-panel";
+import {
+  knownSystems,
+  priorityLabel,
+  statusLabel,
+  ticketPriorities,
+  ticketStatuses,
+  type Ticket,
+  type TicketEvent,
+  type TicketPriority,
+  type TicketStatus,
+} from "./model";
 
-export type SupportSearch = { ticket?: string; system?: string; status?: string; priority?: string; q?: string };
+export type SupportSearch = {
+  ticket?: string;
+  system?: string;
+  status?: string;
+  priority?: string;
+  q?: string;
+};
 
-const routeApi = getRouteApi('/chamados');
+const routeApi = getRouteApi("/chamados");
 const systemName = (s: string) => knownSystems.find((k) => k.system === s)?.name ?? s;
-const when = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-const openStatuses: TicketStatus[] = ['aberto', 'em_andamento', 'aguardando_cliente'];
+const when = (iso: string) =>
+  new Date(iso).toLocaleString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+const openStatuses: TicketStatus[] = ["aberto", "em_andamento", "aguardando_cliente"];
 
 function isMissingTable(error: unknown) {
   const e = error as { code?: string; message?: string } | null;
-  return e?.code === 'PGRST205' || e?.code === '42P01' || /could not find the table|does not exist/i.test(e?.message ?? '');
+  return (
+    e?.code === "PGRST205" ||
+    e?.code === "42P01" ||
+    /could not find the table|does not exist/i.test(e?.message ?? "")
+  );
 }
 
 export function SupportPage() {
@@ -34,28 +73,42 @@ export function SupportPage() {
   const [triageOpen, setTriageOpen] = useState(false);
 
   const ticketsQuery = useQuery({
-    queryKey: ['support-tickets', user?.id],
+    queryKey: ["support-tickets", user?.id],
     enabled: !demo,
     refetchInterval: 15_000,
     queryFn: async () => {
-      const result = await supabase.from('tickets').select('*').order('created_at', { ascending: false }).limit(500);
+      const result = await supabase
+        .from("tickets")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(500);
       if (result.error) throw result.error;
       return result.data as unknown as Ticket[];
     },
   });
-  const tickets = demo ? demoState.tickets : (ticketsQuery.data ?? []);
+  const liveTickets = ticketsQuery.data;
+  const tickets = useMemo(
+    () => (demo ? demoState.tickets : (liveTickets ?? [])),
+    [demo, demoState.tickets, liveTickets],
+  );
   const selected = tickets.find((t) => t.id === search.ticket) ?? null;
 
   const eventsQuery = useQuery({
-    queryKey: ['support-events', selected?.id],
+    queryKey: ["support-events", selected?.id],
     enabled: !demo && Boolean(selected),
     queryFn: async () => {
-      const result = await supabase.from('ticket_events').select('*').eq('ticket_id', selected!.id).order('sequence');
+      const result = await supabase
+        .from("ticket_events")
+        .select("*")
+        .eq("ticket_id", selected!.id)
+        .order("sequence");
       if (result.error) throw result.error;
       return result.data as unknown as TicketEvent[];
     },
   });
-  const events = demo ? demoState.events.filter((e) => e.ticket_id === selected?.id) : (eventsQuery.data ?? []);
+  const events = demo
+    ? demoState.events.filter((e) => e.ticket_id === selected?.id)
+    : (eventsQuery.data ?? []);
 
   useEffect(() => {
     if (selected && !demo) void markRead(selected.id);
@@ -73,55 +126,130 @@ export function SupportPage() {
     });
 
   const filtered = useMemo(() => {
-    const q = (search.q ?? '').toLowerCase();
+    const q = (search.q ?? "").toLowerCase();
     return tickets.filter((t) => {
       if (search.system && t.system !== search.system) return false;
       if (search.priority && t.priority !== search.priority) return false;
-      if (search.status === 'abertos' ? !openStatuses.includes(t.status) : search.status && t.status !== search.status) return false;
-      if (q && !`#${t.number} ${t.title} ${t.requester_name} ${t.requester_company} ${t.external_ref ?? ''}`.toLowerCase().includes(q)) return false;
+      if (
+        search.status === "abertos"
+          ? !openStatuses.includes(t.status)
+          : search.status && t.status !== search.status
+      )
+        return false;
+      if (
+        q &&
+        !`#${t.number} ${t.title} ${t.requester_name} ${t.requester_company} ${t.external_ref ?? ""}`
+          .toLowerCase()
+          .includes(q)
+      )
+        return false;
       return true;
     });
   }, [tickets, search.q, search.system, search.status, search.priority]);
 
-  const counts = useMemo(() => ({
-    abertos: tickets.filter((t) => t.status === 'aberto').length,
-    andamento: tickets.filter((t) => t.status === 'em_andamento').length,
-    aguardando: tickets.filter((t) => t.status === 'aguardando_cliente').length,
-    urgentes: tickets.filter((t) => t.priority === 'urgente' && openStatuses.includes(t.status)).length,
-  }), [tickets]);
+  const counts = useMemo(
+    () => ({
+      abertos: tickets.filter((t) => t.status === "aberto").length,
+      andamento: tickets.filter((t) => t.status === "em_andamento").length,
+      aguardando: tickets.filter((t) => t.status === "aguardando_cliente").length,
+      urgentes: tickets.filter((t) => t.priority === "urgente" && openStatuses.includes(t.status))
+        .length,
+    }),
+    [tickets],
+  );
 
-  const systems = useMemo(() => [...new Set([...knownSystems.map((k) => k.system), ...tickets.map((t) => t.system)])], [tickets]);
+  const systems = useMemo(
+    () => [...new Set([...knownSystems.map((k) => k.system), ...tickets.map((t) => t.system)])],
+    [tickets],
+  );
   const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: ['support-tickets'] });
-    await queryClient.invalidateQueries({ queryKey: ['support-events'] });
+    await queryClient.invalidateQueries({ queryKey: ["support-tickets"] });
+    await queryClient.invalidateQueries({ queryKey: ["support-events"] });
   };
 
-  async function updateTicket(t: Ticket, patch: Partial<Pick<Ticket, 'status' | 'priority' | 'assigned_to'>>) {
+  async function updateTicket(
+    t: Ticket,
+    patch: Partial<Pick<Ticket, "status" | "priority" | "assigned_to">>,
+  ) {
     if (demo) {
       setDemoState((d) => ({
-        tickets: d.tickets.map((x) => (x.id === t.id ? { ...x, ...patch, updated_at: new Date().toISOString() } : x)),
-        events: patch.status && patch.status !== t.status
-          ? [...d.events, { id: crypto.randomUUID(), sequence: Date.now(), ticket_id: t.id, kind: 'status', author_type: 'equipe', author_id: 'demo-1', author_name: 'Camila Andrade', body: '', is_public: true, from_status: t.status, to_status: patch.status, created_at: new Date().toISOString() }]
-          : d.events,
+        tickets: d.tickets.map((x) =>
+          x.id === t.id ? { ...x, ...patch, updated_at: new Date().toISOString() } : x,
+        ),
+        events:
+          patch.status && patch.status !== t.status
+            ? [
+                ...d.events,
+                {
+                  id: crypto.randomUUID(),
+                  sequence: Date.now(),
+                  ticket_id: t.id,
+                  kind: "status",
+                  author_type: "equipe",
+                  author_id: "demo-1",
+                  author_name: "Camila Andrade",
+                  body: "",
+                  is_public: true,
+                  from_status: t.status,
+                  to_status: patch.status,
+                  created_at: new Date().toISOString(),
+                },
+              ]
+            : d.events,
       }));
       return;
     }
-    const result = await supabase.from('tickets').update(patch).eq('id', t.id);
-    if (result.error) { toast.error('Não foi possível atualizar o chamado.'); return; }
+    const result = await supabase.from("tickets").update(patch).eq("id", t.id);
+    if (result.error) {
+      toast.error("Não foi possível atualizar o chamado.");
+      return;
+    }
     await refresh();
   }
 
   async function reply(t: Ticket, body: string, isPublic: boolean) {
     if (demo) {
-      setDemoState((d) => ({ ...d, events: [...d.events, { id: crypto.randomUUID(), sequence: Date.now(), ticket_id: t.id, kind: 'mensagem', author_type: 'equipe', author_id: 'demo-1', author_name: 'Camila Andrade', body, is_public: isPublic, from_status: null, to_status: null, created_at: new Date().toISOString() }] }));
-      toast('Resposta registrada na demonstração. Entre para responder chamados reais.');
+      setDemoState((d) => ({
+        ...d,
+        events: [
+          ...d.events,
+          {
+            id: crypto.randomUUID(),
+            sequence: Date.now(),
+            ticket_id: t.id,
+            kind: "mensagem",
+            author_type: "equipe",
+            author_id: "demo-1",
+            author_name: "Camila Andrade",
+            body,
+            is_public: isPublic,
+            from_status: null,
+            to_status: null,
+            created_at: new Date().toISOString(),
+          },
+        ],
+      }));
+      toast("Resposta registrada na demonstração. Entre para responder chamados reais.");
       return true;
     }
     if (!user) return false;
-    const name = profiles.find((p) => p.id === user.id)?.name ?? '';
-    const result = await supabase.from('ticket_events').insert({ ticket_id: t.id, kind: 'mensagem', author_type: 'equipe', author_id: user.id, author_name: name, body, is_public: isPublic });
-    if (result.error) { toast.error('Não foi possível enviar a resposta.'); return false; }
-    if (isPublic && t.status === 'aberto') await updateTicket(t, { status: 'em_andamento' });
+    const name = profiles.find((p) => p.id === user.id)?.name ?? "";
+    const result = await supabase
+      .from("ticket_events")
+      .insert({
+        ticket_id: t.id,
+        kind: "mensagem",
+        author_type: "equipe",
+        author_id: user.id,
+        author_name: name,
+        body,
+        is_public: isPublic,
+      });
+    if (result.error) {
+      toast.error("Não foi possível enviar a resposta.");
+      return false;
+    }
+    if (isPublic && t.status === "aberto") await updateTicket(t, { status: "em_andamento" });
     else await refresh();
     return true;
   }
@@ -132,47 +260,161 @@ export function SupportPage() {
     <Shell area="Chamados" onNew={() => setTriageOpen(true)} newLabel="Triagem com IA">
       <div className="ch-page">
         <div className="ch-stats">
-          <button type="button" className={search.status === 'aberto' ? 'active' : ''} onClick={() => setSearch({ status: search.status === 'aberto' ? undefined : 'aberto' })}><strong>{counts.abertos}</strong><span>Novos</span></button>
-          <button type="button" className={search.status === 'em_andamento' ? 'active' : ''} onClick={() => setSearch({ status: search.status === 'em_andamento' ? undefined : 'em_andamento' })}><strong>{counts.andamento}</strong><span>Em andamento</span></button>
-          <button type="button" className={search.status === 'aguardando_cliente' ? 'active' : ''} onClick={() => setSearch({ status: search.status === 'aguardando_cliente' ? undefined : 'aguardando_cliente' })}><strong>{counts.aguardando}</strong><span>Aguardando cliente</span></button>
-          <button type="button" className={`urgent ${search.priority === 'urgente' ? 'active' : ''}`} onClick={() => setSearch({ priority: search.priority === 'urgente' ? undefined : 'urgente', status: search.priority === 'urgente' ? undefined : 'abertos' })}><strong>{counts.urgentes}</strong><span>Urgentes em aberto</span></button>
+          <button
+            type="button"
+            className={search.status === "aberto" ? "active" : ""}
+            onClick={() => setSearch({ status: search.status === "aberto" ? undefined : "aberto" })}
+          >
+            <strong>{counts.abertos}</strong>
+            <span>Novos</span>
+          </button>
+          <button
+            type="button"
+            className={search.status === "em_andamento" ? "active" : ""}
+            onClick={() =>
+              setSearch({ status: search.status === "em_andamento" ? undefined : "em_andamento" })
+            }
+          >
+            <strong>{counts.andamento}</strong>
+            <span>Em andamento</span>
+          </button>
+          <button
+            type="button"
+            className={search.status === "aguardando_cliente" ? "active" : ""}
+            onClick={() =>
+              setSearch({
+                status: search.status === "aguardando_cliente" ? undefined : "aguardando_cliente",
+              })
+            }
+          >
+            <strong>{counts.aguardando}</strong>
+            <span>Aguardando cliente</span>
+          </button>
+          <button
+            type="button"
+            className={`urgent ${search.priority === "urgente" ? "active" : ""}`}
+            onClick={() =>
+              setSearch({
+                priority: search.priority === "urgente" ? undefined : "urgente",
+                status: search.priority === "urgente" ? undefined : "abertos",
+              })
+            }
+          >
+            <strong>{counts.urgentes}</strong>
+            <span>Urgentes em aberto</span>
+          </button>
         </div>
 
-        <div className={`ch-grid ${selected ? 'has-detail' : ''}`}>
+        <div className={`ch-grid ${selected ? "has-detail" : ""}`}>
           <section className="ch-list" aria-label="Lista de chamados">
             <div className="ch-filters">
-              <label className="ch-search"><Search size={15} /><input value={search.q ?? ''} placeholder="Buscar por número, título ou solicitante" onChange={(e) => setSearch({ q: e.target.value || undefined })} /></label>
-              <select aria-label="Sistema" value={search.system ?? ''} onChange={(e) => setSearch({ system: e.target.value || undefined })}>
+              <label className="ch-search">
+                <Search size={15} />
+                <input
+                  value={search.q ?? ""}
+                  placeholder="Buscar por número, título ou solicitante"
+                  onChange={(e) => setSearch({ q: e.target.value || undefined })}
+                />
+              </label>
+              <select
+                aria-label="Sistema"
+                value={search.system ?? ""}
+                onChange={(e) => setSearch({ system: e.target.value || undefined })}
+              >
                 <option value="">Todos os sistemas</option>
-                {systems.map((s) => <option key={s} value={s}>{systemName(s)}</option>)}
+                {systems.map((s) => (
+                  <option key={s} value={s}>
+                    {systemName(s)}
+                  </option>
+                ))}
               </select>
-              <select aria-label="Status" value={search.status ?? ''} onChange={(e) => setSearch({ status: e.target.value || undefined })}>
+              <select
+                aria-label="Status"
+                value={search.status ?? ""}
+                onChange={(e) => setSearch({ status: e.target.value || undefined })}
+              >
                 <option value="">Todos os status</option>
                 <option value="abertos">Em aberto</option>
-                {ticketStatuses.map((s) => <option key={s} value={s}>{statusLabel[s]}</option>)}
+                {ticketStatuses.map((s) => (
+                  <option key={s} value={s}>
+                    {statusLabel[s]}
+                  </option>
+                ))}
               </select>
-              <select aria-label="Prioridade" value={search.priority ?? ''} onChange={(e) => setSearch({ priority: e.target.value || undefined })}>
+              <select
+                aria-label="Prioridade"
+                value={search.priority ?? ""}
+                onChange={(e) => setSearch({ priority: e.target.value || undefined })}
+              >
                 <option value="">Todas as prioridades</option>
-                {ticketPriorities.map((p) => <option key={p} value={p}>{priorityLabel[p]}</option>)}
+                {ticketPriorities.map((p) => (
+                  <option key={p} value={p}>
+                    {priorityLabel[p]}
+                  </option>
+                ))}
               </select>
             </div>
 
             {missing ? (
-              <div className="ch-empty"><AlertTriangle /><strong>Tabelas de chamados ainda não criadas</strong><p>Aplique a migração de chamados no banco do projeto (peça ao Lovable para aplicar as migrações pendentes) e recarregue a página.</p></div>
+              <div className="ch-empty">
+                <AlertTriangle />
+                <strong>Tabelas de chamados ainda não criadas</strong>
+                <p>
+                  Aplique a migração de chamados no banco do projeto (peça ao Lovable para aplicar
+                  as migrações pendentes) e recarregue a página.
+                </p>
+              </div>
             ) : ticketsQuery.isError && !demo ? (
-              <div className="ch-empty"><AlertTriangle /><strong>Não foi possível carregar os chamados</strong><p>Verifique sua conexão e tente novamente.</p><Button size="sm" variant="outline" onClick={() => void ticketsQuery.refetch()}>Tentar de novo</Button></div>
+              <div className="ch-empty">
+                <AlertTriangle />
+                <strong>Não foi possível carregar os chamados</strong>
+                <p>Verifique sua conexão e tente novamente.</p>
+                <Button size="sm" variant="outline" onClick={() => void ticketsQuery.refetch()}>
+                  Tentar de novo
+                </Button>
+              </div>
             ) : ticketsQuery.isLoading && !demo ? (
-              <div className="ch-empty"><p>Carregando chamados…</p></div>
+              <div className="ch-empty">
+                <p>Carregando chamados…</p>
+              </div>
             ) : !filtered.length ? (
-              <div className="ch-empty"><Inbox /><strong>{tickets.length ? 'Nenhum chamado com esses filtros' : 'Nenhum chamado recebido'}</strong><p>{tickets.length ? 'Ajuste os filtros para ver outros chamados.' : 'Os sistemas autorizados abrem chamados pela API em Integrações.'}</p></div>
+              <div className="ch-empty">
+                <Inbox />
+                <strong>
+                  {tickets.length ? "Nenhum chamado com esses filtros" : "Nenhum chamado recebido"}
+                </strong>
+                <p>
+                  {tickets.length
+                    ? "Ajuste os filtros para ver outros chamados."
+                    : "Os sistemas autorizados abrem chamados pela API em Integrações."}
+                </p>
+              </div>
             ) : (
               <ul className="ch-items">
                 {filtered.map((t) => (
                   <li key={t.id}>
-                    <button type="button" className={`ch-item ${t.id === selected?.id ? 'active' : ''}`} onClick={() => setSearch({ ticket: t.id })}>
-                      <span className="ch-item-top"><b>#{t.number}</b><span className="ch-system">{systemName(t.system)}</span><time>{when(t.created_at)}</time></span>
+                    <button
+                      type="button"
+                      className={`ch-item ${t.id === selected?.id ? "active" : ""}`}
+                      onClick={() => setSearch({ ticket: t.id })}
+                    >
+                      <span className="ch-item-top">
+                        <b>#{t.number}</b>
+                        <span className="ch-system">{systemName(t.system)}</span>
+                        <time>{when(t.created_at)}</time>
+                      </span>
                       <strong className="ch-item-title">{t.title}</strong>
-                      <span className="ch-item-meta"><span className={`ch-status ${t.status}`}>{statusLabel[t.status]}</span><span className={`ch-prio ${t.priority === 'média' ? 'media' : t.priority}`}>{priorityLabel[t.priority]}</span><span className="ch-requester">{t.requester_company || t.requester_name}</span></span>
+                      <span className="ch-item-meta">
+                        <span className={`ch-status ${t.status}`}>{statusLabel[t.status]}</span>
+                        <span
+                          className={`ch-prio ${t.priority === "média" ? "media" : t.priority}`}
+                        >
+                          {priorityLabel[t.priority]}
+                        </span>
+                        <span className="ch-requester">
+                          {t.requester_company || t.requester_name}
+                        </span>
+                      </span>
                     </button>
                   </li>
                 ))}
@@ -181,10 +423,22 @@ export function SupportPage() {
           </section>
 
           {selected ? (
-            <TicketDetail key={selected.id} ticket={selected} events={events} loading={!demo && eventsQuery.isLoading} admin={admin} profiles={profiles}
-              onBack={() => setSearch({ ticket: undefined })} onUpdate={(patch) => updateTicket(selected, patch)} onReply={(body, pub) => reply(selected, body, pub)} />
+            <TicketDetail
+              key={selected.id}
+              ticket={selected}
+              events={events}
+              loading={!demo && eventsQuery.isLoading}
+              admin={admin}
+              profiles={profiles}
+              onBack={() => setSearch({ ticket: undefined })}
+              onUpdate={(patch) => updateTicket(selected, patch)}
+              onReply={(body, pub) => reply(selected, body, pub)}
+            />
           ) : (
-            <section className="ch-detail ch-placeholder"><TicketIcon /><p>Selecione um chamado para ver o histórico e responder.</p></section>
+            <section className="ch-detail ch-placeholder">
+              <TicketIcon />
+              <p>Selecione um chamado para ver o histórico e responder.</p>
+            </section>
           )}
         </div>
       </div>
@@ -193,15 +447,30 @@ export function SupportPage() {
   );
 }
 
-function TicketDetail({ ticket: t, events, loading, admin, profiles, onBack, onUpdate, onReply }: {
-  ticket: Ticket; events: TicketEvent[]; loading: boolean; admin: boolean; profiles: { id: string; name: string }[];
-  onBack: () => void; onUpdate: (patch: Partial<Pick<Ticket, 'status' | 'priority' | 'assigned_to'>>) => Promise<void>; onReply: (body: string, isPublic: boolean) => Promise<boolean>;
+function TicketDetail({
+  ticket: t,
+  events,
+  loading,
+  admin,
+  profiles,
+  onBack,
+  onUpdate,
+  onReply,
+}: {
+  ticket: Ticket;
+  events: TicketEvent[];
+  loading: boolean;
+  admin: boolean;
+  profiles: { id: string; name: string }[];
+  onBack: () => void;
+  onUpdate: (patch: Partial<Pick<Ticket, "status" | "priority" | "assigned_to">>) => Promise<void>;
+  onReply: (body: string, isPublic: boolean) => Promise<boolean>;
 }) {
-  const [body, setBody] = useState('');
+  const [body, setBody] = useState("");
   const [internal, setInternal] = useState(false);
   const [sending, setSending] = useState(false);
   const [triage, setTriage] = useState(false);
-  const closed = t.status === 'fechado';
+  const closed = t.status === "fechado";
   const owner = profiles.find((p) => p.id === t.assigned_to)?.name;
 
   async function submit() {
@@ -210,81 +479,207 @@ function TicketDetail({ ticket: t, events, loading, admin, profiles, onBack, onU
     setSending(true);
     const ok = await onReply(text, !internal);
     setSending(false);
-    if (ok) setBody('');
+    if (ok) setBody("");
   }
 
   return (
     <section className="ch-detail" aria-label={`Chamado ${t.number}`}>
       <header className="ch-detail-head">
-        <button type="button" className="ch-back" onClick={onBack} aria-label="Voltar para a lista"><ArrowLeft size={18} /></button>
+        <button type="button" className="ch-back" onClick={onBack} aria-label="Voltar para a lista">
+          <ArrowLeft size={18} />
+        </button>
         <div className="min-w-0">
-          <small>#{t.number} · {systemName(t.system)}{t.external_ref ? ` · ref. ${t.external_ref}` : ''}</small>
+          <small>
+            #{t.number} · {systemName(t.system)}
+            {t.external_ref ? ` · ref. ${t.external_ref}` : ""}
+          </small>
           <h2>{t.title}</h2>
         </div>
-        <Button size="sm" variant="outline" className="ch-ai-btn" onClick={() => setTriage(true)}><Sparkles size={14} />Triagem IA</Button>
+        <Button size="sm" variant="outline" className="ch-ai-btn" onClick={() => setTriage(true)}>
+          <Sparkles size={14} />
+          Triagem IA
+        </Button>
       </header>
 
       <div className="ch-controls">
-        <label><span>Status</span>
-          <select value={t.status} onChange={(e) => void onUpdate({ status: e.target.value as TicketStatus })}>
-            {ticketStatuses.map((s) => <option key={s} value={s}>{statusLabel[s]}</option>)}
+        <label>
+          <span>Status</span>
+          <select
+            value={t.status}
+            onChange={(e) => void onUpdate({ status: e.target.value as TicketStatus })}
+          >
+            {ticketStatuses.map((s) => (
+              <option key={s} value={s}>
+                {statusLabel[s]}
+              </option>
+            ))}
           </select>
         </label>
-        <label><span>Prioridade</span>
-          <select value={t.priority} onChange={(e) => void onUpdate({ priority: e.target.value as TicketPriority })}>
-            {ticketPriorities.map((p) => <option key={p} value={p}>{priorityLabel[p]}</option>)}
+        <label>
+          <span>Prioridade</span>
+          <select
+            value={t.priority}
+            onChange={(e) => void onUpdate({ priority: e.target.value as TicketPriority })}
+          >
+            {ticketPriorities.map((p) => (
+              <option key={p} value={p}>
+                {priorityLabel[p]}
+              </option>
+            ))}
           </select>
         </label>
-        <label><span>Responsável</span>
+        <label>
+          <span>Responsável</span>
           {admin ? (
-            <select value={t.assigned_to ?? ''} onChange={(e) => void onUpdate({ assigned_to: e.target.value || null })}>
+            <select
+              value={t.assigned_to ?? ""}
+              onChange={(e) => void onUpdate({ assigned_to: e.target.value || null })}
+            >
               <option value="">Sem responsável</option>
-              {profiles.map((p) => <option key={p.id} value={p.id}>{p.name || 'Sem nome'}</option>)}
+              {profiles.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name || "Sem nome"}
+                </option>
+              ))}
             </select>
-          ) : <b>{owner ?? 'Sem responsável'}</b>}
+          ) : (
+            <b>{owner ?? "Sem responsável"}</b>
+          )}
         </label>
       </div>
 
       <dl className="ch-requester-card">
-        <div><dt><User size={14} />Solicitante</dt><dd>{t.requester_name || '—'}</dd></div>
-        <div><dt><Building2 size={14} />Empresa</dt><dd>{t.requester_company || '—'}</dd></div>
-        {t.requester_email && <div><dt><Mail size={14} />E-mail</dt><dd><a href={`mailto:${t.requester_email}`}>{t.requester_email}</a></dd></div>}
-        {t.requester_phone && <div><dt><Phone size={14} />Telefone</dt><dd>{t.requester_phone}</dd></div>}
+        <div>
+          <dt>
+            <User size={14} />
+            Solicitante
+          </dt>
+          <dd>{t.requester_name || "—"}</dd>
+        </div>
+        <div>
+          <dt>
+            <Building2 size={14} />
+            Empresa
+          </dt>
+          <dd>{t.requester_company || "—"}</dd>
+        </div>
+        {t.requester_email && (
+          <div>
+            <dt>
+              <Mail size={14} />
+              E-mail
+            </dt>
+            <dd>
+              <a href={`mailto:${t.requester_email}`}>{t.requester_email}</a>
+            </dd>
+          </div>
+        )}
+        {t.requester_phone && (
+          <div>
+            <dt>
+              <Phone size={14} />
+              Telefone
+            </dt>
+            <dd>{t.requester_phone}</dd>
+          </div>
+        )}
       </dl>
 
       <ol className="ch-timeline">
         {loading && <li className="ch-event note">Carregando histórico…</li>}
-        {events.map((e) => (
-          e.kind === 'status' || e.kind === 'atribuicao' ? (
+        {events.map((e) =>
+          e.kind === "status" || e.kind === "atribuicao" ? (
             <li key={e.id} className="ch-event change">
-              {e.kind === 'status' ? <>Status: {statusLabel[e.from_status as TicketStatus] ?? e.from_status} → <b>{statusLabel[e.to_status as TicketStatus] ?? e.to_status}</b></> : e.body || 'Responsável atualizado'}
+              {e.kind === "status" ? (
+                <>
+                  Status: {statusLabel[e.from_status as TicketStatus] ?? e.from_status} →{" "}
+                  <b>{statusLabel[e.to_status as TicketStatus] ?? e.to_status}</b>
+                </>
+              ) : (
+                e.body || "Responsável atualizado"
+              )}
               <time>{when(e.created_at)}</time>
             </li>
           ) : (
-            <li key={e.id} className={`ch-event ${e.author_type} ${e.is_public ? '' : 'private'}`}>
+            <li key={e.id} className={`ch-event ${e.author_type} ${e.is_public ? "" : "private"}`}>
               <div className="ch-event-head">
-                <b>{e.author_name || (e.author_type === 'sistema' ? systemName(t.system) : 'Equipe IAX')}</b>
-                {e.kind === 'criado' && <span className="ch-tag">Abertura</span>}
-                {!e.is_public && <span className="ch-tag private"><Lock size={11} />Nota interna</span>}
+                <b>
+                  {e.author_name ||
+                    (e.author_type === "sistema" ? systemName(t.system) : "Equipe IAX")}
+                </b>
+                {e.kind === "criado" && <span className="ch-tag">Abertura</span>}
+                {!e.is_public && (
+                  <span className="ch-tag private">
+                    <Lock size={11} />
+                    Nota interna
+                  </span>
+                )}
                 <time>{when(e.created_at)}</time>
               </div>
               <p>{e.body || <i>Sem descrição.</i>}</p>
             </li>
-          )
-        ))}
+          ),
+        )}
       </ol>
 
-      <form className="ch-reply" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-        {closed ? <p className="ch-closed">Chamado fechado. Reabra mudando o status para responder.</p> : <>
-          <textarea value={body} maxLength={10_000} rows={3} placeholder={internal ? 'Nota interna (só a equipe IAX vê)…' : `Responder para ${systemName(t.system)}…`} onChange={(e) => setBody(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void submit(); }} />
-          <div className="ch-reply-bar">
-            <label className="ch-internal"><input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} /><Lock size={13} />Nota interna</label>
-            <Button type="submit" size="sm" disabled={sending || !body.trim()}><Send size={14} />{sending ? 'Enviando…' : internal ? 'Salvar nota' : 'Responder'}</Button>
-          </div>
-        </>}
+      <form
+        className="ch-reply"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        {closed ? (
+          <p className="ch-closed">Chamado fechado. Reabra mudando o status para responder.</p>
+        ) : (
+          <>
+            <textarea
+              value={body}
+              maxLength={10_000}
+              rows={3}
+              placeholder={
+                internal
+                  ? "Nota interna (só a equipe IAX vê)…"
+                  : `Responder para ${systemName(t.system)}…`
+              }
+              onChange={(e) => setBody(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void submit();
+              }}
+            />
+            <div className="ch-reply-bar">
+              <label className="ch-internal">
+                <input
+                  type="checkbox"
+                  checked={internal}
+                  onChange={(e) => setInternal(e.target.checked)}
+                />
+                <Lock size={13} />
+                Nota interna
+              </label>
+              <Button type="submit" size="sm" disabled={sending || !body.trim()}>
+                <Send size={14} />
+                {sending ? "Enviando…" : internal ? "Salvar nota" : "Responder"}
+              </Button>
+            </div>
+          </>
+        )}
       </form>
-      {triage && <TriageDialog open ticket={t} onClose={() => setTriage(false)} onApply={({ priority, response }) => { if (priority !== t.priority) void onUpdate({ priority }); if (!closed) { setInternal(false); setBody(response); } toast.success('Prioridade aplicada. Revise a resposta e envie.'); }} />}
+      {triage && (
+        <TriageDialog
+          open
+          ticket={t}
+          onClose={() => setTriage(false)}
+          onApply={({ priority, response }) => {
+            if (priority !== t.priority) void onUpdate({ priority });
+            if (!closed) {
+              setInternal(false);
+              setBody(response);
+            }
+            toast.success("Prioridade aplicada. Revise a resposta e envie.");
+          }}
+        />
+      )}
     </section>
   );
 }
