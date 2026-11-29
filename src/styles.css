@@ -2119,3 +2119,7 @@ html:has(.sk) { scroll-behavior:smooth; scroll-padding-top:96px; }
 .support-endpoints th, .support-endpoints td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
 .support-endpoints th { font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted-foreground); }
 .support-code { margin:0; padding:14px; border-radius:10px; background:oklch(0.22 0.03 264); color:oklch(0.95 0.01 264); font-size:12.5px; overflow-x:auto; white-space:pre; }
+
+/* Cartões da Agenda: o Button tem altura fixa (h-9); deixa o cartão crescer com o conteúdo */
+.ag-tile.ag-tile { height:auto; min-height:92px; padding:12px 8px 14px; gap:4px; white-space:normal; justify-content:center; }
+.ag-tile.ag-tile strong { font-size:26px; line-height:1.1; }
