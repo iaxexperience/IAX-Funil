@@ -15,6 +15,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { SalesProvider } from "@/features/sales/data";
 import { TicketNotificationsProvider } from "@/features/support/data";
+import { UpdateBanner } from "@/components/app/update-banner";
 
 function NotFoundComponent() {
   return (
@@ -141,6 +142,7 @@ function RootComponent() {
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <Outlet />
         <Toaster />
+        <UpdateBanner />
         </TicketNotificationsProvider>
       </SalesProvider>
     </QueryClientProvider>

@@ -2328,3 +2328,24 @@ html:has(.sk) { scroll-behavior:smooth; scroll-padding-top:96px; }
   .rp-periods { overflow-x:auto; max-width:100%; }
   .rp-hbars li { grid-template-columns:minmax(80px,38%) minmax(0,1fr) 64px; }
 }
+
+/* ===================== Aviso de nova versão e indicador "ao vivo" ===================== */
+.update-banner { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); z-index:60; display:flex; align-items:center; gap:10px; max-width:calc(100vw - 32px); padding:10px 10px 10px 16px; border-radius:12px; background:oklch(0.25 0.06 264); color:oklch(0.97 0.01 264); font-size:13.5px; box-shadow:0 10px 30px oklch(0.15 0.05 264 / 0.35); }
+.update-banner svg { flex-shrink:0; color:oklch(0.8 0.12 230); }
+.update-banner span { min-width:0; }
+.update-banner-go { flex-shrink:0; border:0; border-radius:8px; padding:7px 12px; background:oklch(1 0 0); color:oklch(0.3 0.12 264); font-weight:700; font-size:13px; cursor:pointer; }
+.update-banner-go:hover { background:oklch(0.93 0.03 264); }
+.update-banner-x { flex-shrink:0; border:0; background:transparent; color:inherit; opacity:.7; cursor:pointer; padding:4px; border-radius:6px; }
+.update-banner-x:hover { opacity:1; background:oklch(1 0 0 / 0.1); }
+.ch-live { margin-right:auto; display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 10px; border:1px solid var(--border); border-radius:20px; background:var(--card); font-size:12.5px; font-weight:600; color:oklch(0.45 0.12 150); cursor:pointer; }
+.ch-live small { font-weight:500; color:var(--muted-foreground); }
+.ch-live svg { color:var(--muted-foreground); }
+.ch-live:hover { border-color:var(--primary); }
+.ch-live-dot { width:8px; height:8px; border-radius:50%; background:oklch(0.65 0.17 150); box-shadow:0 0 0 0 oklch(0.65 0.17 150 / 0.5); animation:ch-pulse 2s infinite; }
+.ch-live.busy svg { animation:ch-spin 0.9s linear infinite; }
+.ch-live.off { color:oklch(0.5 0.18 25); }
+.ch-live.off .ch-live-dot { background:oklch(0.6 0.2 25); animation:none; }
+@keyframes ch-pulse { 0% { box-shadow:0 0 0 0 oklch(0.65 0.17 150 / 0.5); } 70% { box-shadow:0 0 0 7px oklch(0.65 0.17 150 / 0); } 100% { box-shadow:0 0 0 0 oklch(0.65 0.17 150 / 0); } }
+@keyframes ch-spin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce) { .ch-live-dot, .ch-live.busy svg { animation:none; } }
+@media (max-width:900px) { .ch-live small { display:none; } .update-banner { bottom:12px; font-size:12.5px; } }

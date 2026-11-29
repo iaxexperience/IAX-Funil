@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   ArrowLeft,
+  RefreshCw,
   Sparkles,
   Building2,
   Lock,
@@ -263,6 +264,14 @@ export function SupportPage() {
     <Shell area="Chamados" onNew={() => setNewOpen(true)} newLabel="Novo chamado">
       <div className="ch-page">
         <div className="ch-toolbar">
+          {!demo && (
+            <button type="button" className={`ch-live ${ticketsQuery.isFetching ? "busy" : ""} ${ticketsQuery.isError ? "off" : ""}`} title="Atualizar agora" onClick={() => void refresh()}>
+              <span className="ch-live-dot" />
+              {ticketsQuery.isError ? "Sem conexão" : "Ao vivo"}
+              {ticketsQuery.dataUpdatedAt > 0 && <small>· atualizado às {new Date(ticketsQuery.dataUpdatedAt).toLocaleTimeString("pt-BR")}</small>}
+              <RefreshCw size={13} />
+            </button>
+          )}
           <Button size="sm" variant="outline" onClick={() => setTriageOpen(true)}>
             <Sparkles size={14} />
             Triagem com IA
