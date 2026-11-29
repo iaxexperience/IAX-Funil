@@ -4,8 +4,9 @@ import { supabase } from '@/integrations/supabase/client';
 import type { User } from '@supabase/supabase-js';
 import { toast } from 'sonner';
 import type { Lead, LeadPatch, Activity, Message, Note, Profile } from './model';
+import { toRole, type AppRole } from '@/features/users/roles';
 import { demoLeads, demoActivities, demoMessages, demoNotes, demoProfiles } from './demo';
-type Snapshot = {leads:Lead[]; activities:Activity[]; messages:Message[]; notes:Note[]; profiles:Profile[]; admin:boolean};
+type Snapshot = {leads:Lead[]; activities:Activity[]; messages:Message[]; notes:Note[]; profiles:Profile[]; admin:boolean; role:AppRole};
 type ActivityPatch = Partial<Omit<Activity,'id'|'created_at'>>;
 type SalesData = Snapshot & {user:User|null; demo:boolean; updateLead:(id:string,patch:LeadPatch)=>Promise<void>; addLead:(patch:LeadPatch)=>Promise<string>; addActivity:(activity:Omit<Activity,'id'|'created_at'>)=>Promise<void>; updateActivity:(id:string,patch:string|ActivityPatch)=>Promise<void>; addNote:(id:string,content:string)=>Promise<void>};
 const AuthContext = createContext<User|null>(null);
@@ -20,7 +21,7 @@ export function SalesProvider({children}:{children:ReactNode}) {
 async function snapshot(userId:string):Promise<Snapshot> {
  const [leads,activities,messages,notes,profiles,role]=await Promise.all([supabase.from('leads').select('*').order('created_at'),supabase.from('activities').select('*').order('due_at'),supabase.from('messages').select('*').order('created_at'),supabase.from('notes').select('*').order('created_at'),supabase.from('profiles').select('*'),supabase.from('user_roles').select('role').eq('user_id',userId).maybeSingle()]);
  for(const response of [leads,activities,messages,notes,profiles,role]) if(response.error)throw response.error;
- return {leads:leads.data??[],activities:activities.data??[],messages:messages.data??[],notes:notes.data??[],profiles:profiles.data??[],admin:role.data?.role==='admin'};
+ return {leads:leads.data??[],activities:activities.data??[],messages:messages.data??[],notes:notes.data??[],profiles:profiles.data??[],admin:role.data?.role==='admin',role:toRole(role.data?.role)};
 }
 function LiveData({user,children}:{user:User;children:ReactNode}) {
  const queryClient=useQueryClient();
@@ -35,7 +36,7 @@ function LiveData({user,children}:{user:User;children:ReactNode}) {
  return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }
 function DemoData({children}:{children:ReactNode}) {
- const [data,setData]=useState<Snapshot>({leads:demoLeads,activities:demoActivities,messages:demoMessages,notes:demoNotes,profiles:demoProfiles,admin:true});
+ const [data,setData]=useState<Snapshot>({leads:demoLeads,activities:demoActivities,messages:demoMessages,notes:demoNotes,profiles:demoProfiles,admin:true,role:'admin'});
  const value:SalesData={...data,user:null,demo:true,
  updateLead:async(id,patch)=>setData(d=>({...d,leads:d.leads.map(l=>l.id===id?{...l,...patch}:l),activities:[...d.activities,{id:crypto.randomUUID(),lead_id:id,type:'Atualização',title:'Perfil do lead atualizado',due_at:new Date().toISOString(),created_at:new Date().toISOString(),owner_id:'demo-1',status:'concluída',observation:''}]})),
  addLead:async(patch)=>{const id=crypto.randomUUID(); const base=demoLeads[0];if(!base)throw new Error('Modelo indisponível');setData(d=>({...d,leads:[...d.leads,{...base,id,company:'',decision_maker:'',phone:'',instagram:'',city:'',state:'',pain:'',next_action:'',next_at:null,stage:0,unread:0,qualification:[false,false,false,false,false],...patch,created_at:new Date().toISOString()}]}));toast('Lead criado na demonstração. Entre para salvar seus dados.');return id;},
