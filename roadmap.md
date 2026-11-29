@@ -1,4 +1,6 @@
 # FindFlow Sales
+- [ ] Implementar central de chamados, notificações e API própria autenticada para outros sistemas.
+- [ ] Organizar os menus do sistema na lateral, com acesso funcional no celular.
 - [x] Cancelar a alteração do nome do suporte para Leo.
 - [ ] Identidade visual e Inbox com demonstração realista.
 - [ ] Funil arrastável, cadastro e painel de lead.

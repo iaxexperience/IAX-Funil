@@ -1,174 +1,89 @@
-/* Lógica da API de chamados (somente servidor). Importe dentro dos handlers das rotas. */
-import type { SupabaseClient } from '@supabase/supabase-js';
+/* Server-only; imported dynamically inside authenticated API handlers. */
 import { z } from 'zod';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
-import { sha256Hex, ticketPriorities, ticketStatuses, type ApiClient, type Ticket, type TicketEvent } from './model';
+import { sha256Hex, type ApiClient, type Ticket, type TicketEvent } from './model';
+export { CreateTicket, CreateMessage, ListQuery, NotificationQuery } from './validation';
+import type { CreateTicket, CreateMessage, ListQuery, NotificationQuery } from './validation';
 
-// As tabelas de chamados ainda não estão nos tipos gerados do Supabase: usa o cliente sem tipos.
-const db = () => supabaseAdmin as unknown as SupabaseClient;
-
-const NO_STORE = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json; charset=utf-8' };
-
-export function json(body: unknown, status = 200, extra: Record<string, string> = {}) {
-  return new Response(JSON.stringify(body), { status, headers: { ...NO_STORE, ...extra } });
+export function json(body: unknown, status = 200) {
+  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 export function apiError(status: number, code: string, message: string, details?: unknown) {
   return json({ error: { code, message, ...(details ? { details } : {}) } }, status);
 }
-
-/** Autentica o sistema pela chave em "Authorization: Bearer iax_live_…". */
 export async function authenticate(request: Request): Promise<{ client: ApiClient } | { response: Response }> {
-  const header = request.headers.get('authorization') ?? '';
-  const match = /^Bearer\s+(iax_live_[A-Za-z0-9]{40})$/.exec(header.trim());
-  if (!match) return { response: apiError(401, 'unauthorized', 'Envie a chave do sistema no cabeçalho Authorization: Bearer iax_live_…') };
-  const hash = await sha256Hex(match[1]!);
-  const { data, error } = await db().from('api_clients').select('id, system, name, key_prefix, active, created_at, last_used_at').eq('key_hash', hash).maybeSingle();
-  if (error) {
-    console.error('[api/chamados] auth', error.message);
-    return { response: apiError(503, 'unavailable', 'Serviço de chamados indisponível. Tente novamente em instantes.') };
-  }
-  if (!data || !(data as ApiClient).active) return { response: apiError(401, 'unauthorized', 'Chave de API inválida ou revogada.') };
-  void db().from('api_clients').update({ last_used_at: new Date().toISOString() }).eq('id', (data as ApiClient).id);
-  return { client: data as ApiClient };
+  const match = /^Bearer\s+(iax_live_[A-Za-z0-9]{40})$/.exec((request.headers.get('authorization') ?? '').trim());
+  const key = match?.[1];
+  if (!key) return { response: apiError(401, 'unauthorized', 'Envie a chave do sistema no cabeçalho Authorization: Bearer.') };
+  const hash = await sha256Hex(key);
+  const { data, error } = await supabaseAdmin.from('api_clients').select('id,system,name,key_prefix,active,created_at,last_used_at').eq('key_hash', hash).maybeSingle();
+  if (error) return { response: apiError(503, 'unavailable', 'Serviço de chamados indisponível.') };
+  if (!data?.active) return { response: apiError(401, 'unauthorized', 'Chave inválida ou revogada.') };
+  // Await: unconsumed query builders never execute and background work can be cancelled.
+  await supabaseAdmin.from('api_clients').update({ last_used_at: new Date().toISOString() }).eq('id', data.id);
+  return { client: data };
 }
-
 export async function readJson(request: Request): Promise<{ body: unknown } | { response: Response }> {
-  const type = request.headers.get('content-type') ?? '';
-  if (!type.includes('application/json')) return { response: apiError(415, 'unsupported_media_type', 'Envie o corpo em JSON (Content-Type: application/json).') };
-  const text = await request.text();
-  if (text.length > 64_000) return { response: apiError(413, 'payload_too_large', 'O corpo da requisição passou de 64 KB.') };
-  try {
-    return { body: JSON.parse(text) };
-  } catch {
-    return { response: apiError(400, 'invalid_json', 'O corpo não é um JSON válido.') };
+  if (!(request.headers.get('content-type') ?? '').includes('application/json')) return { response: apiError(415, 'unsupported_media_type', 'Envie Content-Type: application/json.') };
+  const reader = request.body?.getReader();
+  if (!reader) return { response: apiError(400, 'invalid_json', 'Envie um corpo JSON válido.') };
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (true) {
+    const result = await reader.read();
+    if (result.done) break;
+    size += result.value.byteLength;
+    if (size > 64_000) { await reader.cancel(); return { response: apiError(413, 'payload_too_large', 'Limite de 64 KB excedido.') }; }
+    chunks.push(result.value);
   }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+  try { return { body: JSON.parse(new TextDecoder().decode(bytes)) }; }
+  catch { return { response: apiError(400, 'invalid_json', 'JSON inválido.') }; }
 }
-
-const trimmed = (max: number) => z.string().trim().max(max);
-export const CreateTicket = z.object({
-  title: z.string().trim().min(3, 'O título precisa de pelo menos 3 caracteres.').max(200),
-  description: trimmed(10_000).default(''),
-  category: trimmed(60).default('Suporte'),
-  priority: z.enum(ticketPriorities).default('média'),
-  external_ref: trimmed(120).min(1).optional(),
-  requester: z
-    .object({
-      name: trimmed(120).default(''),
-      email: z.union([z.string().trim().email('E-mail do solicitante inválido.').max(160), z.literal('')]).default(''),
-      phone: trimmed(40).default(''),
-      company: trimmed(160).default(''),
-    })
-    .default({ name: '', email: '', phone: '', company: '' }),
-  metadata: z.record(z.string(), z.unknown()).default({}),
-});
-export const CreateMessage = z.object({
-  body: z.string().trim().min(1, 'A mensagem não pode ficar vazia.').max(10_000),
-  author_name: trimmed(120).default(''),
-});
-export const ListQuery = z.object({
-  status: z.enum(ticketStatuses).optional(),
-  external_ref: trimmed(120).optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(50),
-});
-
-export function zodDetails(error: z.ZodError) {
-  return error.issues.map((i) => ({ field: i.path.join('.'), message: i.message }));
+export function zodDetails(error: z.ZodError) { return error.issues.map(i => ({ field: i.path.join('.'), message: i.message })); }
+export function publicEvent(e: TicketEvent) {
+  return { id: e.id, sequence: e.sequence, ticket_id: e.ticket_id, kind: e.kind, author_type: e.author_type, body: e.body, from_status: e.from_status, to_status: e.to_status, created_at: e.created_at };
 }
-
-/** Formato público do chamado (o que os sistemas de origem enxergam). */
 export function publicTicket(t: Ticket, events?: TicketEvent[]) {
-  return {
-    id: t.id,
-    number: t.number,
-    system: t.system,
-    external_ref: t.external_ref,
-    title: t.title,
-    description: t.description,
-    category: t.category,
-    priority: t.priority,
-    status: t.status,
-    requester: { name: t.requester_name, email: t.requester_email, phone: t.requester_phone, company: t.requester_company },
-    metadata: t.metadata,
-    first_response_at: t.first_response_at,
-    resolved_at: t.resolved_at,
-    created_at: t.created_at,
-    updated_at: t.updated_at,
-    ...(events
-      ? {
-          events: events
-            .filter((e) => e.is_public)
-            .map((e) => ({ id: e.id, kind: e.kind, author_type: e.author_type, author_name: e.author_name, body: e.body, from_status: e.from_status, to_status: e.to_status, created_at: e.created_at })),
-        }
-      : {}),
-  };
+  // Do not export requester contacts, private metadata, assignment or internal notes.
+  return { id: t.id, number: t.number, system: t.system, external_ref: t.external_ref, title: t.title, description: t.description, category: t.category, priority: t.priority, status: t.status, first_response_at: t.first_response_at, resolved_at: t.resolved_at, created_at: t.created_at, updated_at: t.updated_at, ...(events ? { events: events.filter(e => e.is_public).map(publicEvent) } : {}) };
 }
-
 export async function createTicket(client: ApiClient, input: z.infer<typeof CreateTicket>) {
-  if (input.external_ref) {
-    const { data: existing } = await db().from('tickets').select('*').eq('system', client.system).eq('external_ref', input.external_ref).maybeSingle();
-    if (existing) return { ticket: existing as Ticket, created: false };
-  }
-  const { data, error } = await db()
-    .from('tickets')
-    .insert({
-      system: client.system,
-      external_ref: input.external_ref ?? null,
-      title: input.title,
-      description: input.description,
-      category: input.category || 'Suporte',
-      priority: input.priority,
-      requester_name: input.requester.name,
-      requester_email: input.requester.email,
-      requester_phone: input.requester.phone,
-      requester_company: input.requester.company,
-      metadata: input.metadata,
-    })
-    .select('*')
-    .single();
+  const { data, error } = await supabaseAdmin.rpc('support_create_ticket', { _system: client.system, _input: JSON.parse(JSON.stringify(input)) });
   if (error) throw new Error(error.message);
-  const ticket = data as Ticket;
-  await db().from('ticket_events').insert({ ticket_id: ticket.id, kind: 'criado', author_type: 'sistema', author_name: input.requester.name || client.name, body: input.description, is_public: true });
-  return { ticket, created: true };
+  return data as unknown as { ticket: Ticket; created: boolean };
 }
-
 export async function listTickets(client: ApiClient, q: z.infer<typeof ListQuery>) {
-  let query = db().from('tickets').select('*').eq('system', client.system).order('created_at', { ascending: false }).limit(q.limit);
+  let query = supabaseAdmin.from('tickets').select('*').eq('system', client.system).order('created_at', { ascending: false }).limit(q.limit);
   if (q.status) query = query.eq('status', q.status);
   if (q.external_ref) query = query.eq('external_ref', q.external_ref);
+  if (q.before) query = query.lt('created_at', q.before);
   const { data, error } = await query;
   if (error) throw new Error(error.message);
   return (data ?? []) as Ticket[];
 }
-
-/** Busca um chamado do próprio sistema, por id (uuid) ou número. */
-export async function findTicket(client: ApiClient, idOrNumber: string) {
-  const isNumber = /^\d{1,12}$/.test(idOrNumber);
-  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idOrNumber);
-  if (!isNumber && !isUuid) return null;
-  const { data, error } = await db()
-    .from('tickets')
-    .select('*')
-    .eq('system', client.system)
-    .eq(isNumber ? 'number' : 'id', idOrNumber)
-    .maybeSingle();
+export async function findTicket(client: ApiClient, id: string) {
+  const isNumber = /^\d{1,12}$/.test(id);
+  if (!isNumber && !z.uuid().safeParse(id).success) return null;
+  const { data, error } = await supabaseAdmin.from('tickets').select('*').eq('system', client.system).eq(isNumber ? 'number' : 'id', id).maybeSingle();
   if (error) throw new Error(error.message);
-  return (data as Ticket | null) ?? null;
+  return data as Ticket | null;
 }
-
-export async function ticketEvents(ticketId: string) {
-  const { data, error } = await db().from('ticket_events').select('*').eq('ticket_id', ticketId).order('created_at');
+export async function ticketEvents(id: string) {
+  const { data, error } = await supabaseAdmin.from('ticket_events').select('*').eq('ticket_id', id).eq('is_public', true).order('sequence');
   if (error) throw new Error(error.message);
   return (data ?? []) as TicketEvent[];
 }
-
 export async function addSystemMessage(client: ApiClient, ticket: Ticket, input: z.infer<typeof CreateMessage>) {
-  const { data, error } = await db()
-    .from('ticket_events')
-    .insert({ ticket_id: ticket.id, kind: 'mensagem', author_type: 'sistema', author_name: input.author_name || client.name, body: input.body, is_public: true })
-    .select('*')
-    .single();
+  const { data, error } = await supabaseAdmin.rpc('support_system_message', { _system: client.system, _ticket: ticket.id, _body: input.body, _author: input.author_name || client.name });
   if (error) throw new Error(error.message);
-  // Resposta do cliente reabre um chamado que estava aguardando ou resolvido.
-  if (ticket.status === 'aguardando_cliente' || ticket.status === 'resolvido') await db().from('tickets').update({ status: 'em_andamento' }).eq('id', ticket.id);
-  return data as TicketEvent;
+  return data as unknown as TicketEvent;
+}
+export async function notifications(client: ApiClient, q: z.infer<typeof NotificationQuery>) {
+  const { data, error } = await supabaseAdmin.from('ticket_events').select('*,tickets!inner(system,number,external_ref,status)').eq('tickets.system', client.system).eq('is_public', true).eq('author_type', 'equipe').gt('sequence', q.after).order('sequence').limit(q.limit);
+  if (error) throw new Error(error.message);
+  const rows = data ?? [];
+  return { data: rows.map(e => ({ ...publicEvent(e as TicketEvent), number: e.tickets.number, external_ref: e.tickets.external_ref, status: e.tickets.status })), next_cursor: rows.at(-1)?.sequence ?? q.after, has_more: rows.length === q.limit };
 }

@@ -65,6 +65,50 @@ export type Database = {
           },
         ]
       }
+      api_clients: {
+        Row: {
+          active: boolean
+          created_at: string
+          created_by: string | null
+          id: string
+          key_hash: string
+          key_prefix: string
+          last_used_at: string | null
+          name: string
+          system: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          key_hash: string
+          key_prefix: string
+          last_used_at?: string | null
+          name: string
+          system: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          key_hash?: string
+          key_prefix?: string
+          last_used_at?: string | null
+          name?: string
+          system?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "api_clients_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       contacts: {
         Row: {
           id: string
@@ -345,6 +389,196 @@ export type Database = {
           },
         ]
       }
+      ticket_events: {
+        Row: {
+          author_id: string | null
+          author_name: string
+          author_type: string
+          body: string
+          created_at: string
+          from_status: string | null
+          id: string
+          is_public: boolean
+          kind: string
+          sequence: number
+          ticket_id: string
+          to_status: string | null
+        }
+        Insert: {
+          author_id?: string | null
+          author_name?: string
+          author_type: string
+          body?: string
+          created_at?: string
+          from_status?: string | null
+          id?: string
+          is_public?: boolean
+          kind: string
+          sequence?: never
+          ticket_id: string
+          to_status?: string | null
+        }
+        Update: {
+          author_id?: string | null
+          author_name?: string
+          author_type?: string
+          body?: string
+          created_at?: string
+          from_status?: string | null
+          id?: string
+          is_public?: boolean
+          kind?: string
+          sequence?: never
+          ticket_id?: string
+          to_status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ticket_events_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ticket_events_ticket_id_fkey"
+            columns: ["ticket_id"]
+            isOneToOne: false
+            referencedRelation: "tickets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ticket_notifications: {
+        Row: {
+          created_at: string
+          event_id: string
+          id: string
+          read_at: string | null
+          ticket_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          event_id: string
+          id?: string
+          read_at?: string | null
+          ticket_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          event_id?: string
+          id?: string
+          read_at?: string | null
+          ticket_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ticket_notifications_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "ticket_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ticket_notifications_ticket_id_fkey"
+            columns: ["ticket_id"]
+            isOneToOne: false
+            referencedRelation: "tickets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ticket_notifications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tickets: {
+        Row: {
+          assigned_to: string | null
+          category: string
+          created_at: string
+          description: string
+          external_ref: string | null
+          first_response_at: string | null
+          id: string
+          metadata: Json
+          number: number
+          priority: string
+          requester_company: string
+          requester_email: string
+          requester_name: string
+          requester_phone: string
+          resolved_at: string | null
+          status: string
+          system: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          assigned_to?: string | null
+          category?: string
+          created_at?: string
+          description?: string
+          external_ref?: string | null
+          first_response_at?: string | null
+          id?: string
+          metadata?: Json
+          number?: number
+          priority?: string
+          requester_company?: string
+          requester_email?: string
+          requester_name?: string
+          requester_phone?: string
+          resolved_at?: string | null
+          status?: string
+          system: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          assigned_to?: string | null
+          category?: string
+          created_at?: string
+          description?: string
+          external_ref?: string | null
+          first_response_at?: string | null
+          id?: string
+          metadata?: Json
+          number?: number
+          priority?: string
+          requester_company?: string
+          requester_email?: string
+          requester_name?: string
+          requester_phone?: string
+          resolved_at?: string | null
+          status?: string
+          system?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tickets_assigned_to_fkey"
+            columns: ["assigned_to"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tickets_system_fkey"
+            columns: ["system"]
+            isOneToOne: false
+            referencedRelation: "api_clients"
+            referencedColumns: ["system"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           role: Database["public"]["Enums"]["app_role"]
@@ -372,6 +606,19 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      support_create_ticket: {
+        Args: { _input: Json; _system: string }
+        Returns: Json
+      }
+      support_system_message: {
+        Args: {
+          _author: string
+          _body: string
+          _system: string
+          _ticket: string
+        }
+        Returns: Json
       }
     }
     Enums: {

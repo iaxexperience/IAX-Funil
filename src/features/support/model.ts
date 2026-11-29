@@ -47,6 +47,7 @@ export type Ticket = {
 
 export type TicketEvent = {
   id: string;
+  sequence: number;
   ticket_id: string;
   kind: 'criado' | 'mensagem' | 'status' | 'atribuicao';
   author_type: 'sistema' | 'equipe';
@@ -73,10 +74,14 @@ const KEY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
 
 /** Gera uma chave de API forte (prefixo iax_live_ + 40 caracteres aleatórios). */
 export function generateApiKey() {
-  const bytes = new Uint8Array(40);
-  crypto.getRandomValues(bytes);
   let body = '';
-  for (const b of bytes) body += KEY_ALPHABET[b % KEY_ALPHABET.length];
+  const ceiling = Math.floor(256 / KEY_ALPHABET.length) * KEY_ALPHABET.length;
+  while (body.length < 40) {
+    const bytes = crypto.getRandomValues(new Uint8Array(64));
+    for (const b of bytes) {
+      if (b < ceiling && body.length < 40) body += KEY_ALPHABET[b % KEY_ALPHABET.length];
+    }
+  }
   return `iax_live_${body}`;
 }
 
