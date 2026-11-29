@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { useSales } from './data';
 import { Shell } from './shared';
 import { LeadForm } from './forms';
+import { TicketApiDocs } from '@/features/support/api-docs';
 import { CHANNEL_SECRETS, getChannelStatus } from './channel-status';
 
 type ChannelId = keyof typeof CHANNEL_SECRETS;
@@ -185,6 +186,7 @@ export function IntegrationsPage() {
             </div>
           ))}
         </div>
+        <TicketApiDocs />
       </div>
       {newLead && <LeadForm open onClose={() => setNewLead(false)} />}
     </Shell>

@@ -1,10 +1,12 @@
 import { Link } from '@tanstack/react-router';
-import { MessagesSquare, Columns3, CalendarDays, Users, Plug, ShieldCheck, LogOut, LogIn, Plus, MessageCircle, Instagram, Bell, CircleHelp } from 'lucide-react';
+import { MessagesSquare, Columns3, CalendarDays, Users, Plug, ShieldCheck, LogOut, LogIn, Plus, MessageCircle, Instagram, AlarmClock, LifeBuoy, Menu } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useSales } from './data';
 import { supabase } from '@/integrations/supabase/client';
 import { initials, stages, icpScore, icpLabel } from './model';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { useTicketNotices } from '@/features/support/data';
+import { TicketNotificationBell } from '@/features/support/notification-bell';
 
 export function Brand({ light = false }: { light?: boolean }) {
   return (
@@ -49,72 +51,61 @@ export function Icp({ criteria }: { criteria: unknown }) {
   );
 }
 
-type Area = 'Inbox' | 'CRM' | 'Funil' | 'Agenda' | 'Integrações';
+type Area = 'Inbox' | 'CRM' | 'Funil' | 'Agenda' | 'Chamados' | 'Integrações';
 
 const subtitles: Record<Area, string> = {
   Inbox: '',
   CRM: '',
   Funil: 'Arraste cada oportunidade para a etapa certa.',
   Agenda: 'Seu próximo passo começa aqui.',
+  Chamados: 'Chamados abertos pelo FindFlow, Pulse e demais sistemas da IAX.',
   Integrações: 'Conecte os canais onde seus clientes já estão.',
 };
 
-export function Shell({ area, children, onNew }: { area: Area; children: ReactNode; onNew: () => void }) {
+export function Shell({ area, children, onNew, newLabel }: { area: Area; children: ReactNode; onNew: () => void; newLabel?: string }) {
   const { user, demo, leads, profiles, admin } = useSales();
+  const { unread: ticketUnread } = useTicketNotices();
+  const [menuOpen, setMenuOpen] = useState(false);
   const profile = profiles.find((p) => p.id === user?.id);
   const name = profile?.name ?? 'Camila Andrade';
   const unread = leads.reduce((sum, l) => sum + l.unread, 0);
   const pending = leads.filter((l) => l.next_at && new Date(l.next_at).getTime() < Date.now()).length;
+  const close = () => setMenuOpen(false);
+  const link = (target: Area) => `side-link ${area === target ? 'active' : ''}`;
 
   return (
-    <div className="app-shell">
-      <header className="topbar">
-        <Link to="/inbox" search={{}} className="topbar-brand" aria-label="Ir para a Inbox">
+    <div className={`app-shell side-shell ${menuOpen ? 'menu-open' : ''}`}>
+      <aside className="sidebar" aria-label="Menu lateral">
+        <Link to="/inbox" search={{}} className="sidebar-brand" aria-label="Ir para Conversas" onClick={close}>
           <Brand light />
         </Link>
-        <nav className="topbar-nav" aria-label="Menu principal">
-          <Link to="/inbox" search={{}} className={`top-link ${area === 'Inbox' ? 'active' : ''}`} title="Conversas">
-            <MessagesSquare size={19} />
-            <span className="top-text">Conversas</span>
-            {unread > 0 && <span className="top-badge">{unread}</span>}
+        <nav className="sidebar-nav" aria-label="Menu principal">
+          <span className="side-group">Vendas</span>
+          <Link to="/inbox" search={{}} className={link('Inbox')} onClick={close}>
+            <MessagesSquare size={18} /><span>Conversas</span>{unread > 0 && <span className="side-badge">{unread}</span>}
           </Link>
-          <Link to="/crm" className={`top-link ${area === 'CRM' ? 'active' : ''}`} title="CRM de leads">
-            <Users size={19} />
-            <span className="top-text">CRM</span>
+          <Link to="/crm" className={link('CRM')} onClick={close}>
+            <Users size={18} /><span>CRM</span>
           </Link>
-          <Link to="/funil" className={`top-link ${area === 'Funil' ? 'active' : ''}`} title="Funil de vendas">
-            <Columns3 size={19} />
-            <span className="top-text">Funil</span>
+          <Link to="/funil" className={link('Funil')} onClick={close}>
+            <Columns3 size={18} /><span>Funil</span>
           </Link>
-          <Link to="/agenda" className={`top-link ${area === 'Agenda' ? 'active' : ''}`} title="Agenda">
-            <CalendarDays size={19} />
-            <span className="top-text">Agenda</span>
+          <Link to="/agenda" className={link('Agenda')} onClick={close}>
+            <CalendarDays size={18} /><span>Agenda</span>{pending > 0 && <span className="side-badge">{pending}</span>}
           </Link>
-          <Link to="/integracoes" className={`top-link ${area === 'Integrações' ? 'active' : ''}`} title="Integrações">
-            <Plug size={19} />
-            <span className="top-text">Integrações</span>
+          <span className="side-group">Suporte</span>
+          <Link to="/chamados" search={{}} className={link('Chamados')} onClick={close}>
+            <LifeBuoy size={18} /><span>Chamados</span>{ticketUnread > 0 && <span className="side-badge">{ticketUnread > 99 ? '99+' : ticketUnread}</span>}
+          </Link>
+          <Link to="/integracoes" className={link('Integrações')} onClick={close}>
+            <Plug size={18} /><span>Integrações e API</span>
           </Link>
         </nav>
-        <div className="topbar-right">
-          {demo && (
-            <Link to="/auth" className="demo-pill">
-              Demonstração
-            </Link>
-          )}
-          <Button size="sm" className="topbar-new" onClick={onNew}>
-            <Plus size={15} />
-            <span className="top-text">{area === 'Agenda' ? 'Nova atividade' : 'Novo lead'}</span>
-          </Button>
-          <button type="button" className="top-icon" title="Ajuda">
-            <CircleHelp size={19} />
-          </button>
-          <Link to="/agenda" className="top-icon" title="Ações atrasadas">
-            <Bell size={19} />
-            {pending > 0 && <span className="top-badge">{pending}</span>}
-          </Link>
-          <div className="topbar-profile" title={`${name} · ${demo ? 'Demonstração' : admin ? 'Administrador' : 'Comercial'}`}>
-            <Avatar name={name} small />
-            <span className="online-dot" />
+        <div className="sidebar-foot">
+          <Avatar name={name} small />
+          <div className="sidebar-user">
+            <b>{name}</b>
+            <small>{demo ? 'Demonstração' : admin ? 'Administrador' : 'Comercial'}</small>
           </div>
           {demo ? (
             <Link to="/auth" className="top-icon" title="Entrar na sua conta">
@@ -126,19 +117,44 @@ export function Shell({ area, children, onNew }: { area: Area; children: ReactNo
             </button>
           )}
         </div>
-      </header>
-      <main className="workspace">
-        {subtitles[area] && (
-          <div className="page-header">
-            <div>
-              <h1>{area}</h1>
-              <p>{subtitles[area]}</p>
-            </div>
-            <span className="page-date">{new Date().toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}</span>
+      </aside>
+      <button type="button" className="sidebar-scrim" aria-label="Fechar menu" onClick={close} />
+      <div className="app-main">
+        <header className="topbar">
+          <button type="button" className="top-icon menu-toggle" aria-label="Abrir menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
+            <Menu size={20} />
+          </button>
+          <strong className="topbar-title">{area === 'Inbox' ? 'Conversas' : area}</strong>
+          <div className="topbar-right">
+            {demo && (
+              <Link to="/auth" className="demo-pill">
+                Demonstração
+              </Link>
+            )}
+            <Button size="sm" className="topbar-new" onClick={onNew}>
+              <Plus size={15} />
+              <span className="top-text">{newLabel ?? (area === 'Agenda' ? 'Nova atividade' : 'Novo lead')}</span>
+            </Button>
+            <Link to="/agenda" className="top-icon" title="Ações atrasadas">
+              <AlarmClock size={19} />
+              {pending > 0 && <span className="top-badge">{pending}</span>}
+            </Link>
+            <TicketNotificationBell />
           </div>
-        )}
-        {children}
-      </main>
+        </header>
+        <main className="workspace">
+          {subtitles[area] && (
+            <div className="page-header">
+              <div>
+                <h1>{area}</h1>
+                <p>{subtitles[area]}</p>
+              </div>
+              <span className="page-date">{new Date().toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}</span>
+            </div>
+          )}
+          {children}
+        </main>
+      </div>
     </div>
   );
 }
