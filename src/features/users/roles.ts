@@ -15,7 +15,7 @@ export const roleDescription: Record<AppRole, string> = {
   support: 'Central de chamados, triagem com IA e API de chamados (chaves dos sistemas).',
 };
 
-export type ShellArea = 'Inbox' | 'CRM' | 'Funil' | 'Agenda' | 'Chamados' | 'API de chamados' | 'Integrações' | 'Usuários' | 'Relatórios';
+export type ShellArea = 'Inbox' | 'CRM' | 'Funil' | 'Agenda' | 'Chamados' | 'API de chamados' | 'Integrações' | 'Usuários' | 'Relatórios' | 'IAX Guardian';
 
 /** Quais níveis podem abrir cada área do sistema. */
 export const areaRoles: Record<ShellArea, readonly AppRole[]> = {
@@ -28,6 +28,7 @@ export const areaRoles: Record<ShellArea, readonly AppRole[]> = {
   'API de chamados': ['admin', 'support'],
   Usuários: ['admin'],
   Relatórios: ['admin', 'sales', 'support'],
+  'IAX Guardian': ['admin'],
 };
 
 export const canAccess = (role: AppRole, area: ShellArea) => areaRoles[area].includes(role);

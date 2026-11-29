@@ -16,6 +16,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ChamadosRouteImport } from './routes/chamados'
 import { Route as CrmRouteImport } from './routes/crm'
 import { Route as FunilRouteImport } from './routes/funil'
+import { Route as GuardianRouteImport } from './routes/guardian'
 import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as IntegracoesRouteImport } from './routes/integracoes'
 import { Route as RelatoriosRouteImport } from './routes/relatorios'
@@ -60,6 +61,11 @@ const CrmRoute = CrmRouteImport.update({
 const FunilRoute = FunilRouteImport.update({
   id: '/funil',
   path: '/funil',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuardianRoute = GuardianRouteImport.update({
+  id: '/guardian',
+  path: '/guardian',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InboxRoute = InboxRouteImport.update({
@@ -122,6 +128,7 @@ export interface FileRoutesByFullPath {
   '/chamados': typeof ChamadosRoute
   '/crm': typeof CrmRoute
   '/funil': typeof FunilRoute
+  '/guardian': typeof GuardianRoute
   '/inbox': typeof InboxRoute
   '/integracoes': typeof IntegracoesRoute
   '/relatorios': typeof RelatoriosRoute
@@ -141,6 +148,7 @@ export interface FileRoutesByTo {
   '/chamados': typeof ChamadosRoute
   '/crm': typeof CrmRoute
   '/funil': typeof FunilRoute
+  '/guardian': typeof GuardianRoute
   '/inbox': typeof InboxRoute
   '/integracoes': typeof IntegracoesRoute
   '/relatorios': typeof RelatoriosRoute
@@ -161,6 +169,7 @@ export interface FileRoutesById {
   '/chamados': typeof ChamadosRoute
   '/crm': typeof CrmRoute
   '/funil': typeof FunilRoute
+  '/guardian': typeof GuardianRoute
   '/inbox': typeof InboxRoute
   '/integracoes': typeof IntegracoesRoute
   '/relatorios': typeof RelatoriosRoute
@@ -182,6 +191,7 @@ export interface FileRouteTypes {
     | '/chamados'
     | '/crm'
     | '/funil'
+    | '/guardian'
     | '/inbox'
     | '/integracoes'
     | '/relatorios'
@@ -201,6 +211,7 @@ export interface FileRouteTypes {
     | '/chamados'
     | '/crm'
     | '/funil'
+    | '/guardian'
     | '/inbox'
     | '/integracoes'
     | '/relatorios'
@@ -220,6 +231,7 @@ export interface FileRouteTypes {
     | '/chamados'
     | '/crm'
     | '/funil'
+    | '/guardian'
     | '/inbox'
     | '/integracoes'
     | '/relatorios'
@@ -240,6 +252,7 @@ export interface RootRouteChildren {
   ChamadosRoute: typeof ChamadosRoute
   CrmRoute: typeof CrmRoute
   FunilRoute: typeof FunilRoute
+  GuardianRoute: typeof GuardianRoute
   InboxRoute: typeof InboxRoute
   IntegracoesRoute: typeof IntegracoesRoute
   RelatoriosRoute: typeof RelatoriosRoute
@@ -299,6 +312,13 @@ declare module '@tanstack/react-router' {
       path: '/funil'
       fullPath: '/funil'
       preLoaderRoute: typeof FunilRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guardian': {
+      id: '/guardian'
+      path: '/guardian'
+      fullPath: '/guardian'
+      preLoaderRoute: typeof GuardianRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/inbox': {
@@ -406,6 +426,7 @@ const rootRouteChildren: RootRouteChildren = {
   ChamadosRoute: ChamadosRoute,
   CrmRoute: CrmRoute,
   FunilRoute: FunilRoute,
+  GuardianRoute: GuardianRoute,
   InboxRoute: InboxRoute,
   IntegracoesRoute: IntegracoesRoute,
   RelatoriosRoute: RelatoriosRoute,

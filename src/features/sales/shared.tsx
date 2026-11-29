@@ -63,6 +63,7 @@ const subtitles: Record<Area, string> = {
   'API de chamados': 'Como os sistemas da IAX abrem e acompanham chamados aqui.',
   Usuários: 'Cadastre a equipe e defina o nível de acesso de cada pessoa.',
   Relatórios: 'Funil de vendas, agenda e chamados por período e responsável.',
+  'IAX Guardian': 'Eventos de segurança e proteção do login com o IAX Guardian.',
   Integrações: 'Conecte os canais onde seus clientes já estão.',
 };
 
@@ -128,6 +129,9 @@ export function Shell({ area, children, onNew, newLabel }: { area: Area; childre
           <span className="side-group">Administração</span>
           <Link to="/usuarios" className={link('Usuários')} onClick={close}>
             <UserCog size={18} /><span>Usuários</span>
+          </Link>
+          <Link to="/guardian" className={link('IAX Guardian')} onClick={close}>
+            <ShieldCheck size={18} /><span>IAX Guardian</span>
           </Link>
           </>}
         </nav>
