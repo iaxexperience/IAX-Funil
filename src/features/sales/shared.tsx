@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { MessagesSquare, Columns3, CalendarDays, Users, Plug, ShieldCheck, LogOut, LogIn, Plus, MessageCircle, Instagram, AlarmClock, LifeBuoy, Menu } from 'lucide-react';
+import { MessagesSquare, Columns3, CalendarDays, Users, Plug, ShieldCheck, LogOut, LogIn, Plus, MessageCircle, Instagram, AlarmClock, LifeBuoy, Menu, BookOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useSales } from './data';
 import { supabase } from '@/integrations/supabase/client';
@@ -51,7 +51,7 @@ export function Icp({ criteria }: { criteria: unknown }) {
   );
 }
 
-type Area = 'Inbox' | 'CRM' | 'Funil' | 'Agenda' | 'Chamados' | 'Integrações';
+type Area = 'Inbox' | 'CRM' | 'Funil' | 'Agenda' | 'Chamados' | 'API de chamados' | 'Integrações';
 
 const subtitles: Record<Area, string> = {
   Inbox: '',
@@ -59,6 +59,7 @@ const subtitles: Record<Area, string> = {
   Funil: 'Arraste cada oportunidade para a etapa certa.',
   Agenda: 'Seu próximo passo começa aqui.',
   Chamados: 'Chamados abertos pelo FindFlow, Pulse e demais sistemas da IAX.',
+  'API de chamados': 'Como os sistemas da IAX abrem e acompanham chamados aqui.',
   Integrações: 'Conecte os canais onde seus clientes já estão.',
 };
 
@@ -97,8 +98,12 @@ export function Shell({ area, children, onNew, newLabel }: { area: Area; childre
           <Link to="/chamados" search={{}} className={link('Chamados')} onClick={close}>
             <LifeBuoy size={18} /><span>Chamados</span>{ticketUnread > 0 && <span className="side-badge">{ticketUnread > 99 ? '99+' : ticketUnread}</span>}
           </Link>
+          <Link to="/api-chamados" className={link('API de chamados')} onClick={close}>
+            <BookOpen size={18} /><span>API de chamados</span>
+          </Link>
+          <span className="side-group">Canais</span>
           <Link to="/integracoes" className={link('Integrações')} onClick={close}>
-            <Plug size={18} /><span>Integrações e API</span>
+            <Plug size={18} /><span>Integrações</span>
           </Link>
         </nav>
         <div className="sidebar-foot">

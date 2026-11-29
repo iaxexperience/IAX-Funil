@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AgendaRouteImport } from './routes/agenda'
+import { Route as ApiChamadosRouteImport } from './routes/api-chamados'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ChamadosRouteImport } from './routes/chamados'
 import { Route as CrmRouteImport } from './routes/crm'
@@ -31,6 +32,11 @@ const IndexRoute = IndexRouteImport.update({
 const AgendaRoute = AgendaRouteImport.update({
   id: '/agenda',
   path: '/agenda',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiChamadosRoute = ApiChamadosRouteImport.update({
+  id: '/api-chamados',
+  path: '/api-chamados',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -93,6 +99,7 @@ const ApiPublicV1ChamadosIdMensagensRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/agenda': typeof AgendaRoute
+  '/api-chamados': typeof ApiChamadosRoute
   '/auth': typeof AuthRoute
   '/chamados': typeof ChamadosRoute
   '/crm': typeof CrmRoute
@@ -108,6 +115,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/agenda': typeof AgendaRoute
+  '/api-chamados': typeof ApiChamadosRoute
   '/auth': typeof AuthRoute
   '/chamados': typeof ChamadosRoute
   '/crm': typeof CrmRoute
@@ -124,6 +132,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/agenda': typeof AgendaRoute
+  '/api-chamados': typeof ApiChamadosRoute
   '/auth': typeof AuthRoute
   '/chamados': typeof ChamadosRoute
   '/crm': typeof CrmRoute
@@ -141,6 +150,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/agenda'
+    | '/api-chamados'
     | '/auth'
     | '/chamados'
     | '/crm'
@@ -156,6 +166,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/agenda'
+    | '/api-chamados'
     | '/auth'
     | '/chamados'
     | '/crm'
@@ -171,6 +182,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/agenda'
+    | '/api-chamados'
     | '/auth'
     | '/chamados'
     | '/crm'
@@ -187,6 +199,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AgendaRoute: typeof AgendaRoute
+  ApiChamadosRoute: typeof ApiChamadosRoute
   AuthRoute: typeof AuthRoute
   ChamadosRoute: typeof ChamadosRoute
   CrmRoute: typeof CrmRoute
@@ -212,6 +225,13 @@ declare module '@tanstack/react-router' {
       path: '/agenda'
       fullPath: '/agenda'
       preLoaderRoute: typeof AgendaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api-chamados': {
+      id: '/api-chamados'
+      path: '/api-chamados'
+      fullPath: '/api-chamados'
+      preLoaderRoute: typeof ApiChamadosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -321,6 +341,7 @@ const ApiPublicV1ChamadosRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AgendaRoute: AgendaRoute,
+  ApiChamadosRoute: ApiChamadosRoute,
   AuthRoute: AuthRoute,
   ChamadosRoute: ChamadosRoute,
   CrmRoute: CrmRoute,

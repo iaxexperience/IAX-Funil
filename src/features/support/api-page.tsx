@@ -1,0 +1,486 @@
+import { useMemo, useState, type ReactNode } from 'react';
+import { Link } from '@tanstack/react-router';
+import { BookOpen, Check, Copy, KeyRound, ShieldCheck, Ticket, Bell, AlertTriangle, Code2, ListChecks, Send, Search, List } from 'lucide-react';
+import { toast } from 'sonner';
+import { Shell } from '@/features/sales/shared';
+import { useSales } from '@/features/sales/data';
+import { ApiKeys } from './api-keys';
+import { knownSystems, priorityLabel, statusLabel, ticketPriorities, ticketStatuses } from './model';
+
+/* Tela de documentação da API de chamados: para os sistemas da IAX (FindFlow, Pulse…) abrirem chamados aqui. */
+
+const sections = [
+  { id: 'visao', label: 'Visão geral', icon: BookOpen },
+  { id: 'chaves', label: 'Sistemas e chaves', icon: KeyRound },
+  { id: 'autenticacao', label: 'Autenticação', icon: ShieldCheck },
+  { id: 'abrir', label: 'Abrir chamado', icon: Ticket },
+  { id: 'listar', label: 'Listar chamados', icon: List },
+  { id: 'consultar', label: 'Consultar chamado', icon: Search },
+  { id: 'mensagens', label: 'Enviar mensagem', icon: Send },
+  { id: 'notificacoes', label: 'Receber respostas', icon: Bell },
+  { id: 'erros', label: 'Erros', icon: AlertTriangle },
+  { id: 'exemplos', label: 'Exemplos de código', icon: Code2 },
+  { id: 'checklist', label: 'Checklist', icon: ListChecks },
+] as const;
+
+function copy(text: string) {
+  void navigator.clipboard
+    .writeText(text)
+    .then(() => toast.success('Copiado.'))
+    .catch(() => toast.error('Não foi possível copiar.'));
+}
+
+function Code({ children, label }: { children: string; label?: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <div className="apd-code">
+      <div className="apd-code-bar">
+        <span>{label ?? 'JSON'}</span>
+        <button
+          type="button"
+          onClick={() => {
+            copy(children);
+            setDone(true);
+            setTimeout(() => setDone(false), 1500);
+          }}
+        >
+          {done ? <Check size={13} /> : <Copy size={13} />}
+          {done ? 'Copiado' : 'Copiar'}
+        </button>
+      </div>
+      <pre>{children}</pre>
+    </div>
+  );
+}
+
+function Endpoint({ method, path, children }: { method: 'GET' | 'POST'; path: string; children?: ReactNode }) {
+  return (
+    <div className="apd-endpoint">
+      <span className={`apd-method ${method.toLowerCase()}`}>{method}</span>
+      <code>{path}</code>
+      {children}
+    </div>
+  );
+}
+
+function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section id={id} className="apd-section">
+      <h2>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Fields({ rows }: { rows: [string, string, string, string?][] }) {
+  return (
+    <div className="apd-table-wrap">
+      <table className="apd-table">
+        <thead>
+          <tr>
+            <th>Campo</th>
+            <th>Tipo</th>
+            <th>Descrição</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([name, type, desc, req]) => (
+            <tr key={name}>
+              <td>
+                <code>{name}</code>
+                {req && <span className="apd-req">{req}</span>}
+              </td>
+              <td>{type}</td>
+              <td>{desc}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function ApiDocsPage() {
+  const { admin, demo } = useSales();
+  const [lang, setLang] = useState<'curl' | 'js' | 'python' | 'php'>('curl');
+  const origin = typeof window === 'undefined' ? 'https://SEU-DOMINIO' : window.location.origin;
+  const base = `${origin}/api/public/v1`;
+
+  const createBody = JSON.stringify(
+    {
+      title: 'Erro ao importar planilha de leads',
+      description: 'A importação para em 80% e mostra "falha de validação" na coluna telefone.',
+      category: 'Erro',
+      priority: 'alta',
+      external_ref: 'FF-2026-000123',
+      requester: { name: 'Juliana Prado', email: 'juliana@cliente.com.br', phone: '+55 83 99999-0000', company: 'Inovar Imóveis' },
+      metadata: { conta_id: 'acc_812', versao_app: '4.12.0', url: '/leads/importar' },
+    },
+    null,
+    2,
+  );
+
+  const ticketResponse = JSON.stringify(
+    {
+      data: {
+        id: '4f0c2b1e-8d7a-4a51-9b1c-2f6e9f7d1a20',
+        number: 1012,
+        system: 'findflow',
+        external_ref: 'FF-2026-000123',
+        title: 'Erro ao importar planilha de leads',
+        description: 'A importação para em 80%…',
+        category: 'Erro',
+        priority: 'alta',
+        status: 'aberto',
+        first_response_at: null,
+        resolved_at: null,
+        created_at: '2026-11-29T14:02:11.512Z',
+        updated_at: '2026-11-29T14:02:11.512Z',
+      },
+    },
+    null,
+    2,
+  );
+
+  const getResponse = JSON.stringify(
+    {
+      data: {
+        id: '4f0c2b1e-…',
+        number: 1012,
+        status: 'em_andamento',
+        '…': '…',
+        events: [
+          { id: 'e1…', sequence: 41, kind: 'criado', author_type: 'sistema', body: 'A importação para em 80%…', from_status: null, to_status: null, created_at: '2026-11-29T14:02:11Z' },
+          { id: 'e2…', sequence: 44, kind: 'mensagem', author_type: 'equipe', body: 'Olá, Juliana! Já estamos analisando…', from_status: null, to_status: null, created_at: '2026-11-29T14:10:03Z' },
+          { id: 'e3…', sequence: 45, kind: 'status', author_type: 'equipe', body: '', from_status: 'aberto', to_status: 'em_andamento', created_at: '2026-11-29T14:10:04Z' },
+        ],
+      },
+    },
+    null,
+    2,
+  );
+
+  const notifResponse = JSON.stringify(
+    {
+      data: [
+        { id: 'e2…', sequence: 44, ticket_id: '4f0c2b1e-…', number: 1012, external_ref: 'FF-2026-000123', status: 'em_andamento', kind: 'mensagem', author_type: 'equipe', body: 'Olá, Juliana! Já estamos analisando…', from_status: null, to_status: null, created_at: '2026-11-29T14:10:03Z' },
+      ],
+      next_cursor: 44,
+      has_more: false,
+    },
+    null,
+    2,
+  );
+
+  const errorResponse = JSON.stringify(
+    { error: { code: 'invalid_body', message: 'Dados do chamado inválidos.', details: [{ field: 'title', message: 'Too small: expected string to have >=3 characters' }] } },
+    null,
+    2,
+  );
+
+  const examples = useMemo(
+    () => ({
+      curl: `# Abrir chamado
+curl -X POST "${base}/chamados" \\
+  -H "Authorization: Bearer $IAX_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"title":"Erro ao importar planilha","description":"Falha na coluna telefone","priority":"alta","external_ref":"FF-2026-000123","requester":{"name":"Juliana Prado","company":"Inovar Imóveis"}}'
+
+# Consultar pelo número
+curl "${base}/chamados/1012" -H "Authorization: Bearer $IAX_API_KEY"
+
+# Responder no chamado
+curl -X POST "${base}/chamados/1012/mensagens" \\
+  -H "Authorization: Bearer $IAX_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"body":"Segue o arquivo que falhou em anexo no sistema.","author_name":"Juliana Prado"}'
+
+# Buscar respostas da equipe IAX desde o último cursor
+curl "${base}/notificacoes?after=0&limit=50" -H "Authorization: Bearer $IAX_API_KEY"`,
+      js: `// Node 18+ / Deno / Workers — rode no SERVIDOR do seu sistema, nunca no navegador.
+const IAX_API = "${base}";
+const headers = { Authorization: \`Bearer \${process.env.IAX_API_KEY}\`, "Content-Type": "application/json" };
+
+export async function abrirChamado(input) {
+  const res = await fetch(\`\${IAX_API}/chamados\`, { method: "POST", headers, body: JSON.stringify(input) });
+  const json = await res.json();
+  if (!res.ok) throw new Error(\`\${json.error.code}: \${json.error.message}\`);
+  return json.data; // 201 = criado, 200 = external_ref já existia
+}
+
+// Polling de respostas (ex.: a cada 1 minuto). Salve o cursor no seu banco.
+export async function sincronizarRespostas(cursor) {
+  let after = cursor;
+  for (;;) {
+    const res = await fetch(\`\${IAX_API}/notificacoes?after=\${after}&limit=100\`, { headers });
+    const { data, next_cursor, has_more } = await res.json();
+    for (const ev of data) await salvarEventoNoSeuSistema(ev); // idempotente pelo ev.id
+    after = next_cursor;
+    if (!has_more) return after;
+  }
+}`,
+      python: `# pip install requests
+import os, requests
+
+IAX_API = "${base}"
+HEADERS = {"Authorization": f"Bearer {os.environ['IAX_API_KEY']}"}
+
+def abrir_chamado(payload: dict) -> dict:
+    r = requests.post(f"{IAX_API}/chamados", json=payload, headers=HEADERS, timeout=15)
+    body = r.json()
+    if not r.ok:
+        raise RuntimeError(f"{body['error']['code']}: {body['error']['message']}")
+    return body["data"]
+
+def responder(numero: int, texto: str, autor: str = "") -> dict:
+    r = requests.post(f"{IAX_API}/chamados/{numero}/mensagens",
+                      json={"body": texto, "author_name": autor}, headers=HEADERS, timeout=15)
+    r.raise_for_status()
+    return r.json()["data"]
+
+def notificacoes(after: int = 0):
+    r = requests.get(f"{IAX_API}/notificacoes", params={"after": after, "limit": 100}, headers=HEADERS, timeout=15)
+    r.raise_for_status()
+    return r.json()  # {"data": [...], "next_cursor": 44, "has_more": False}`,
+      php: `<?php
+// Laravel: use Http facade. Guarde IAX_API_KEY no .env do servidor.
+use Illuminate\\Support\\Facades\\Http;
+
+$api = "${base}";
+$res = Http::withToken(env('IAX_API_KEY'))
+    ->acceptJson()
+    ->post("$api/chamados", [
+        'title' => 'Erro ao importar planilha de leads',
+        'description' => 'Falha na coluna telefone',
+        'priority' => 'alta',
+        'external_ref' => 'FF-2026-000123',
+        'requester' => ['name' => 'Juliana Prado', 'company' => 'Inovar Imóveis'],
+    ]);
+
+if ($res->failed()) {
+    throw new Exception($res->json('error.code') . ': ' . $res->json('error.message'));
+}
+$chamado = $res->json('data'); // ['number' => 1012, 'status' => 'aberto', ...]`,
+    }),
+    [base],
+  );
+
+  const langLabel = { curl: 'cURL', js: 'JavaScript', python: 'Python', php: 'PHP' } as const;
+
+  return (
+    <Shell area="API de chamados" onNew={() => document.getElementById('chaves')?.scrollIntoView({ behavior: 'smooth' })} newLabel="Gerar chave">
+      <div className="apd-page">
+        <nav className="apd-toc" aria-label="Seções da documentação">
+          {sections.map((s) => (
+            <a key={s.id} href={`#${s.id}`}>
+              <s.icon size={15} />
+              {s.label}
+            </a>
+          ))}
+        </nav>
+
+        <article className="apd-content">
+          <Section id="visao" title="Visão geral">
+            <p>
+              Com esta API, os sistemas da IAX — FindFlow, Pulse Doações, Pulse PEP Clinic, Pulse Eleitoral, IAX Guardian e os próximos — abrem chamados
+              direto na central de suporte. A equipe atende na tela <Link to="/chamados" search={{}}>Chamados</Link> e as respostas voltam para o sistema de
+              origem.
+            </p>
+            <div className="apd-flow">
+              <div><b>1</b>Seu sistema envia o chamado</div>
+              <div><b>2</b>A equipe IAX recebe e é notificada</div>
+              <div><b>3</b>A equipe responde e muda o status</div>
+              <div><b>4</b>Seu sistema busca as respostas</div>
+            </div>
+            <div className="apd-base">
+              <span>URL base</span>
+              <code>{base}</code>
+              <button type="button" onClick={() => copy(base)} aria-label="Copiar URL base">
+                <Copy size={14} />
+              </button>
+            </div>
+            <ul className="apd-notes">
+              <li>Formato JSON em UTF-8, datas em ISO 8601 (UTC).</li>
+              <li>Cada sistema enxerga somente os próprios chamados.</li>
+              <li>Contatos do solicitante, metadados e notas internas da equipe nunca são devolvidos pela API.</li>
+            </ul>
+          </Section>
+
+          <Section id="chaves" title="Sistemas e chaves">
+            <p>Cada sistema recebe uma chave própria. A chave completa aparece uma única vez, na criação ou renovação — guarde-a no cofre de segredos do servidor do sistema.</p>
+            <p className="apd-muted">Identificadores sugeridos: {knownSystems.map((k) => <code key={k.system}>{k.system}</code>)}</p>
+            {demo ? (
+              <p className="apd-callout">Entre com uma conta de administrador para criar e revogar chaves.</p>
+            ) : admin ? (
+              <ApiKeys />
+            ) : (
+              <p className="apd-callout">Somente administradores criam, renovam e revogam chaves. Peça a um administrador da IAX.</p>
+            )}
+          </Section>
+
+          <Section id="autenticacao" title="Autenticação">
+            <p>Envie a chave em todas as requisições no cabeçalho <code>Authorization</code>:</p>
+            <Code label="Cabeçalhos">{`Authorization: Bearer iax_live_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+Content-Type: application/json`}</Code>
+            <ul className="apd-notes">
+              <li>As chaves começam com <code>iax_live_</code> e têm 49 caracteres.</li>
+              <li>Faça as chamadas de servidor para servidor. Nunca coloque a chave em aplicativo, site ou JavaScript do navegador.</li>
+              <li>Renovar a chave invalida a anterior na hora; revogar bloqueia o sistema até gerar uma nova.</li>
+            </ul>
+          </Section>
+
+          <Section id="abrir" title="Abrir chamado">
+            <Endpoint method="POST" path="/chamados" />
+            <p>
+              Cria um chamado. Se enviar <code>external_ref</code> (o id do chamado no seu sistema), a chamada é <b>idempotente</b>: repetir com a mesma
+              referência devolve o chamado existente com status <code>200</code> em vez de duplicar.
+            </p>
+            <Fields
+              rows={[
+                ['title', 'texto (3–200)', 'Resumo do problema.', 'obrigatório'],
+                ['description', 'texto (até 10.000)', 'Detalhes, passos para reproduzir, mensagens de erro.'],
+                ['category', 'texto (até 60)', 'Ex.: Erro, Dúvida, Acesso, Financeiro. Padrão: Suporte.'],
+                ['priority', ticketPriorities.join(' | '), 'Padrão: média. A equipe pode reclassificar (inclusive com a triagem por IA).'],
+                ['external_ref', 'texto (até 120)', 'Id do chamado no seu sistema. Único por sistema.'],
+                ['requester.name', 'texto', 'Quem abriu o chamado.'],
+                ['requester.email', 'e-mail', 'Contato do solicitante (visível só para a equipe).'],
+                ['requester.phone', 'texto', 'Telefone/WhatsApp do solicitante.'],
+                ['requester.company', 'texto', 'Empresa/cliente do solicitante.'],
+                ['metadata', 'objeto', 'Dados livres para a equipe: id da conta, versão, URL, navegador…'],
+              ]}
+            />
+            <Code label="Corpo da requisição">{createBody}</Code>
+            <Code label="Resposta 201 Created">{ticketResponse}</Code>
+          </Section>
+
+          <Section id="listar" title="Listar chamados">
+            <Endpoint method="GET" path="/chamados?status=aberto&limit=50" />
+            <Fields
+              rows={[
+                ['status', ticketStatuses.join(' | '), 'Filtra pelo status.'],
+                ['external_ref', 'texto', 'Busca pelo id do seu sistema.'],
+                ['limit', 'número (1–100)', 'Padrão: 50. Ordem: mais recentes primeiro.'],
+                ['before', 'data ISO', 'Paginação: chamados criados antes desta data (use o created_at do último item).'],
+              ]}
+            />
+            <p className="apd-muted">Resposta: <code>{'{ "data": [ …chamados ] }'}</code></p>
+          </Section>
+
+          <Section id="consultar" title="Consultar chamado">
+            <Endpoint method="GET" path="/chamados/{id ou número}" />
+            <p>Aceita o <code>id</code> (uuid) ou o <code>number</code> (ex.: 1012). Retorna o chamado com o histórico público em <code>events</code>.</p>
+            <Code label="Resposta 200">{getResponse}</Code>
+            <div className="apd-chips">
+              <span>Status:</span>
+              {ticketStatuses.map((s) => (
+                <span key={s} className={`ch-status ${s}`}>
+                  <code>{s}</code> · {statusLabel[s]}
+                </span>
+              ))}
+            </div>
+            <div className="apd-chips">
+              <span>Eventos:</span>
+              <code>criado</code>
+              <code>mensagem</code>
+              <code>status</code>
+              <code>atribuicao</code>
+              <span>· autor:</span>
+              <code>sistema</code>
+              <code>equipe</code>
+            </div>
+          </Section>
+
+          <Section id="mensagens" title="Enviar mensagem">
+            <Endpoint method="POST" path="/chamados/{id ou número}/mensagens" />
+            <p>
+              Adiciona uma resposta do solicitante. Se o chamado estiver <code>aguardando_cliente</code> ou <code>resolvido</code>, ele volta para{' '}
+              <code>em_andamento</code>. Chamados <code>fechado</code> retornam <code>409</code>: abra um novo.
+            </p>
+            <Fields
+              rows={[
+                ['body', 'texto (1–10.000)', 'Mensagem.', 'obrigatório'],
+                ['author_name', 'texto (até 120)', 'Nome de quem respondeu. Padrão: nome do sistema.'],
+              ]}
+            />
+            <Code label="Corpo">{`{ "body": "Testei de novo e o erro continua na linha 57.", "author_name": "Juliana Prado" }`}</Code>
+          </Section>
+
+          <Section id="notificacoes" title="Receber respostas da equipe">
+            <Endpoint method="GET" path="/notificacoes?after=0&limit=50" />
+            <p>
+              Devolve, em ordem, as mensagens públicas e mudanças de status feitas pela equipe IAX nos chamados do seu sistema. Use como um <b>feed com
+              cursor</b>:
+            </p>
+            <ol className="apd-steps">
+              <li>Na primeira vez, chame com <code>after=0</code>.</li>
+              <li>Processe os eventos de <code>data</code> (use o <code>id</code> para não duplicar).</li>
+              <li>Salve <code>next_cursor</code> no seu banco e use como <code>after</code> na próxima chamada.</li>
+              <li>Se <code>has_more</code> for <code>true</code>, chame de novo imediatamente.</li>
+              <li>Repita a cada 30–60 segundos (ou no intervalo que fizer sentido).</li>
+            </ol>
+            <Code label="Resposta 200">{notifResponse}</Code>
+          </Section>
+
+          <Section id="erros" title="Erros">
+            <p>Todos os erros seguem o mesmo formato:</p>
+            <Code label="Corpo do erro">{errorResponse}</Code>
+            <div className="apd-table-wrap">
+              <table className="apd-table">
+                <thead>
+                  <tr>
+                    <th>HTTP</th>
+                    <th>code</th>
+                    <th>Quando acontece</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    ['200', '—', 'Consulta ok, ou external_ref já existia (chamado não duplicado).'],
+                    ['201', '—', 'Chamado ou mensagem criado.'],
+                    ['400', 'invalid_json', 'O corpo não é um JSON válido.'],
+                    ['401', 'unauthorized', 'Chave ausente, inválida ou revogada.'],
+                    ['404', 'not_found', 'Chamado não existe ou é de outro sistema.'],
+                    ['409', 'ticket_closed', 'Mensagem em chamado fechado.'],
+                    ['413', 'payload_too_large', 'Corpo acima de 64 KB.'],
+                    ['415', 'unsupported_media_type', 'Faltou Content-Type: application/json.'],
+                    ['422', 'invalid_body / invalid_query', 'Campos inválidos — veja details.'],
+                    ['500 / 503', 'internal_error / unavailable', 'Falha temporária. Tente de novo com espera crescente (1s, 2s, 4s…).'],
+                  ].map(([http, code, when]) => (
+                    <tr key={`${http}-${code}`}>
+                      <td><b>{http}</b></td>
+                      <td><code>{code}</code></td>
+                      <td>{when}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Section>
+
+          <Section id="exemplos" title="Exemplos de código">
+            <div className="apd-tabs" role="tablist">
+              {(Object.keys(langLabel) as (keyof typeof langLabel)[]).map((k) => (
+                <button key={k} type="button" role="tab" aria-selected={lang === k} className={lang === k ? 'on' : ''} onClick={() => setLang(k)}>
+                  {langLabel[k]}
+                </button>
+              ))}
+            </div>
+            <Code label={langLabel[lang]}>{examples[lang]}</Code>
+          </Section>
+
+          <Section id="checklist" title="Checklist de integração">
+            <ul className="apd-check">
+              <li>Gerar a chave do sistema nesta tela e guardar como segredo <code>IAX_API_KEY</code> no servidor.</li>
+              <li>Enviar <code>external_ref</code> com o id do chamado no seu sistema (evita duplicados em reenvios).</li>
+              <li>Mapear a prioridade: {ticketPriorities.map((p) => priorityLabel[p]).join(', ')}.</li>
+              <li>Tratar 401 (chave revogada), 422 (validação) e repetir 5xx com espera.</li>
+              <li>Agendar a leitura de <code>/notificacoes</code> e salvar o <code>next_cursor</code>.</li>
+              <li>Mostrar ao seu usuário as respostas e o status vindos da IAX.</li>
+              <li>Abrir um chamado de teste e conferir em <Link to="/chamados" search={{}}>Chamados</Link>.</li>
+            </ul>
+          </Section>
+        </article>
+      </div>
+    </Shell>
+  );
+}

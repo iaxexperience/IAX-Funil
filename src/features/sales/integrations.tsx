@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { useSales } from './data';
 import { Shell } from './shared';
 import { LeadForm } from './forms';
-import { TicketApiDocs } from '@/features/support/api-docs';
+import { Link } from '@tanstack/react-router';
 import { CHANNEL_SECRETS, getChannelStatus } from './channel-status';
 
 type ChannelId = keyof typeof CHANNEL_SECRETS;
@@ -186,7 +186,11 @@ export function IntegrationsPage() {
             </div>
           ))}
         </div>
-        <TicketApiDocs />
+        <Link to="/api-chamados" className="apd-link-card">
+          <KeyRound size={20} />
+          <span><b>API de chamados</b><small>Chaves de acesso e documentação para FindFlow, Pulse e demais sistemas abrirem chamados.</small></span>
+          <ExternalLink size={16} />
+        </Link>
       </div>
       {newLead && <LeadForm open onClose={() => setNewLead(false)} />}
     </Shell>
