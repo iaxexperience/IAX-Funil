@@ -17,12 +17,9 @@ import { Route as FunilRouteImport } from './routes/funil'
 import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as IntegracoesRouteImport } from './routes/integracoes'
 import { Route as SiteRouteImport } from './routes/site'
-import { Route as ApiV1ChamadosRouteImport } from './routes/api/v1/chamados'
 import { Route as ApiPublicV1ChamadosRouteImport } from './routes/api/public/v1/chamados'
 import { Route as ApiPublicV1NotificacoesRouteImport } from './routes/api/public/v1/notificacoes'
-import { Route as ApiV1ChamadosIdRouteImport } from './routes/api/v1/chamados.$id'
 import { Route as ApiPublicV1ChamadosIdRouteImport } from './routes/api/public/v1/chamados.$id'
-import { Route as ApiV1ChamadosIdMensagensRouteImport } from './routes/api/v1/chamados.$id.mensagens'
 import { Route as ApiPublicV1ChamadosIdMensagensRouteImport } from './routes/api/public/v1/chamados.$id.mensagens'
 
 const IndexRoute = IndexRouteImport.update({
@@ -65,11 +62,6 @@ const SiteRoute = SiteRouteImport.update({
   path: '/site',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiV1ChamadosRoute = ApiV1ChamadosRouteImport.update({
-  id: '/api/v1/chamados',
-  path: '/api/v1/chamados',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiPublicV1ChamadosRoute = ApiPublicV1ChamadosRouteImport.update({
   id: '/api/public/v1/chamados',
   path: '/api/public/v1/chamados',
@@ -80,22 +72,11 @@ const ApiPublicV1NotificacoesRoute = ApiPublicV1NotificacoesRouteImport.update({
   path: '/api/public/v1/notificacoes',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiV1ChamadosIdRoute = ApiV1ChamadosIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => ApiV1ChamadosRoute,
-} as any)
 const ApiPublicV1ChamadosIdRoute = ApiPublicV1ChamadosIdRouteImport.update({
   id: '/$id',
   path: '/$id',
   getParentRoute: () => ApiPublicV1ChamadosRoute,
 } as any)
-const ApiV1ChamadosIdMensagensRoute =
-  ApiV1ChamadosIdMensagensRouteImport.update({
-    id: '/mensagens',
-    path: '/mensagens',
-    getParentRoute: () => ApiV1ChamadosIdRoute,
-  } as any)
 const ApiPublicV1ChamadosIdMensagensRoute =
   ApiPublicV1ChamadosIdMensagensRouteImport.update({
     id: '/mensagens',
@@ -112,12 +93,9 @@ export interface FileRoutesByFullPath {
   '/inbox': typeof InboxRoute
   '/integracoes': typeof IntegracoesRoute
   '/site': typeof SiteRoute
-  '/api/v1/chamados': typeof ApiV1ChamadosRouteWithChildren
   '/api/public/v1/chamados': typeof ApiPublicV1ChamadosRouteWithChildren
   '/api/public/v1/notificacoes': typeof ApiPublicV1NotificacoesRoute
-  '/api/v1/chamados/$id': typeof ApiV1ChamadosIdRouteWithChildren
   '/api/public/v1/chamados/$id': typeof ApiPublicV1ChamadosIdRouteWithChildren
-  '/api/v1/chamados/$id/mensagens': typeof ApiV1ChamadosIdMensagensRoute
   '/api/public/v1/chamados/$id/mensagens': typeof ApiPublicV1ChamadosIdMensagensRoute
 }
 export interface FileRoutesByTo {
@@ -129,12 +107,9 @@ export interface FileRoutesByTo {
   '/inbox': typeof InboxRoute
   '/integracoes': typeof IntegracoesRoute
   '/site': typeof SiteRoute
-  '/api/v1/chamados': typeof ApiV1ChamadosRouteWithChildren
   '/api/public/v1/chamados': typeof ApiPublicV1ChamadosRouteWithChildren
   '/api/public/v1/notificacoes': typeof ApiPublicV1NotificacoesRoute
-  '/api/v1/chamados/$id': typeof ApiV1ChamadosIdRouteWithChildren
   '/api/public/v1/chamados/$id': typeof ApiPublicV1ChamadosIdRouteWithChildren
-  '/api/v1/chamados/$id/mensagens': typeof ApiV1ChamadosIdMensagensRoute
   '/api/public/v1/chamados/$id/mensagens': typeof ApiPublicV1ChamadosIdMensagensRoute
 }
 export interface FileRoutesById {
@@ -147,12 +122,9 @@ export interface FileRoutesById {
   '/inbox': typeof InboxRoute
   '/integracoes': typeof IntegracoesRoute
   '/site': typeof SiteRoute
-  '/api/v1/chamados': typeof ApiV1ChamadosRouteWithChildren
   '/api/public/v1/chamados': typeof ApiPublicV1ChamadosRouteWithChildren
   '/api/public/v1/notificacoes': typeof ApiPublicV1NotificacoesRoute
-  '/api/v1/chamados/$id': typeof ApiV1ChamadosIdRouteWithChildren
   '/api/public/v1/chamados/$id': typeof ApiPublicV1ChamadosIdRouteWithChildren
-  '/api/v1/chamados/$id/mensagens': typeof ApiV1ChamadosIdMensagensRoute
   '/api/public/v1/chamados/$id/mensagens': typeof ApiPublicV1ChamadosIdMensagensRoute
 }
 export interface FileRouteTypes {
@@ -166,12 +138,9 @@ export interface FileRouteTypes {
     | '/inbox'
     | '/integracoes'
     | '/site'
-    | '/api/v1/chamados'
     | '/api/public/v1/chamados'
     | '/api/public/v1/notificacoes'
-    | '/api/v1/chamados/$id'
     | '/api/public/v1/chamados/$id'
-    | '/api/v1/chamados/$id/mensagens'
     | '/api/public/v1/chamados/$id/mensagens'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -183,12 +152,9 @@ export interface FileRouteTypes {
     | '/inbox'
     | '/integracoes'
     | '/site'
-    | '/api/v1/chamados'
     | '/api/public/v1/chamados'
     | '/api/public/v1/notificacoes'
-    | '/api/v1/chamados/$id'
     | '/api/public/v1/chamados/$id'
-    | '/api/v1/chamados/$id/mensagens'
     | '/api/public/v1/chamados/$id/mensagens'
   id:
     | '__root__'
@@ -200,12 +166,9 @@ export interface FileRouteTypes {
     | '/inbox'
     | '/integracoes'
     | '/site'
-    | '/api/v1/chamados'
     | '/api/public/v1/chamados'
     | '/api/public/v1/notificacoes'
-    | '/api/v1/chamados/$id'
     | '/api/public/v1/chamados/$id'
-    | '/api/v1/chamados/$id/mensagens'
     | '/api/public/v1/chamados/$id/mensagens'
   fileRoutesById: FileRoutesById
 }
@@ -218,7 +181,6 @@ export interface RootRouteChildren {
   InboxRoute: typeof InboxRoute
   IntegracoesRoute: typeof IntegracoesRoute
   SiteRoute: typeof SiteRoute
-  ApiV1ChamadosRoute: typeof ApiV1ChamadosRouteWithChildren
   ApiPublicV1ChamadosRoute: typeof ApiPublicV1ChamadosRouteWithChildren
   ApiPublicV1NotificacoesRoute: typeof ApiPublicV1NotificacoesRoute
 }
@@ -281,13 +243,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SiteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/v1/chamados': {
-      id: '/api/v1/chamados'
-      path: '/api/v1/chamados'
-      fullPath: '/api/v1/chamados'
-      preLoaderRoute: typeof ApiV1ChamadosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/v1/chamados': {
       id: '/api/public/v1/chamados'
       path: '/api/public/v1/chamados'
@@ -302,26 +257,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1NotificacoesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/v1/chamados/$id': {
-      id: '/api/v1/chamados/$id'
-      path: '/$id'
-      fullPath: '/api/v1/chamados/$id'
-      preLoaderRoute: typeof ApiV1ChamadosIdRouteImport
-      parentRoute: typeof ApiV1ChamadosRoute
-    }
     '/api/public/v1/chamados/$id': {
       id: '/api/public/v1/chamados/$id'
       path: '/$id'
       fullPath: '/api/public/v1/chamados/$id'
       preLoaderRoute: typeof ApiPublicV1ChamadosIdRouteImport
       parentRoute: typeof ApiPublicV1ChamadosRoute
-    }
-    '/api/v1/chamados/$id/mensagens': {
-      id: '/api/v1/chamados/$id/mensagens'
-      path: '/mensagens'
-      fullPath: '/api/v1/chamados/$id/mensagens'
-      preLoaderRoute: typeof ApiV1ChamadosIdMensagensRouteImport
-      parentRoute: typeof ApiV1ChamadosIdRoute
     }
     '/api/public/v1/chamados/$id/mensagens': {
       id: '/api/public/v1/chamados/$id/mensagens'
@@ -332,30 +273,6 @@ declare module '@tanstack/react-router' {
     }
   }
 }
-
-interface ApiV1ChamadosIdRouteChildren {
-  ApiV1ChamadosIdMensagensRoute: typeof ApiV1ChamadosIdMensagensRoute
-}
-
-const ApiV1ChamadosIdRouteChildren: ApiV1ChamadosIdRouteChildren = {
-  ApiV1ChamadosIdMensagensRoute: ApiV1ChamadosIdMensagensRoute,
-}
-
-const ApiV1ChamadosIdRouteWithChildren = ApiV1ChamadosIdRoute._addFileChildren(
-  ApiV1ChamadosIdRouteChildren,
-)
-
-interface ApiV1ChamadosRouteChildren {
-  ApiV1ChamadosIdRoute: typeof ApiV1ChamadosIdRouteWithChildren
-}
-
-const ApiV1ChamadosRouteChildren: ApiV1ChamadosRouteChildren = {
-  ApiV1ChamadosIdRoute: ApiV1ChamadosIdRouteWithChildren,
-}
-
-const ApiV1ChamadosRouteWithChildren = ApiV1ChamadosRoute._addFileChildren(
-  ApiV1ChamadosRouteChildren,
-)
 
 interface ApiPublicV1ChamadosIdRouteChildren {
   ApiPublicV1ChamadosIdMensagensRoute: typeof ApiPublicV1ChamadosIdMensagensRoute
@@ -390,7 +307,6 @@ const rootRouteChildren: RootRouteChildren = {
   InboxRoute: InboxRoute,
   IntegracoesRoute: IntegracoesRoute,
   SiteRoute: SiteRoute,
-  ApiV1ChamadosRoute: ApiV1ChamadosRouteWithChildren,
   ApiPublicV1ChamadosRoute: ApiPublicV1ChamadosRouteWithChildren,
   ApiPublicV1NotificacoesRoute: ApiPublicV1NotificacoesRoute,
 }
