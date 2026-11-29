@@ -117,6 +117,9 @@ export const recommendNextStep = createServerFn({ method: 'POST' })
   .handler(async ({ data, context }): Promise<NextStepResult> => {
     const apiKey = process.env['LOVABLE_API_KEY'];
     if (!apiKey) return { ok: false, error: 'A IA ainda não está ativada neste projeto. Ative o AI Gateway no Lovable (Connectors → AI Gateway).' };
+    await import('@/features/guardian/guardian.server').then(({ sendGuardianEvent }) =>
+      sendGuardianEvent({ event_type: 'ai_prompt', actor_user_id: context.userId, metadata: { recurso: 'proximo_passo_lead' } }),
+    ).catch(() => undefined);
 
     const { supabase } = context;
     const { data: lead, error: leadError } = await supabase

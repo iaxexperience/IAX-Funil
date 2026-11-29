@@ -22,6 +22,17 @@ type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 const BAN_FOREVER = '876000h'; // ~100 anos: desativa o acesso sem apagar o histórico
 
+/** Evento de segurança para o IAX Guardian (nunca falha a operação). */
+async function guardian(event: import('@/features/guardian/guardian.server').GuardianEvent) {
+  try {
+    const { sendGuardianEvent } = await import('@/features/guardian/guardian.server');
+    const { getRequest } = await import('@tanstack/react-start/server');
+    await sendGuardianEvent(event, getRequest());
+  } catch {
+    /* o Guardian nunca derruba o sistema */
+  }
+}
+
 async function admin() {
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   return supabaseAdmin;
@@ -118,6 +129,7 @@ export const createUser = createServerFn({ method: 'POST' })
       const { error: profileError } = await db.from('profiles').upsert({ id, name: data.name }, { onConflict: 'id' });
       if (profileError) throw profileError;
       await setRole(id, data.role);
+      await guardian({ event_type: 'role_changed', actor_user_id: context.userId, metadata: { alvo_id: id, alvo_email: data.email, acao: 'novo_usuario', nivel_novo: data.role } });
       return { ok: true, id };
     } catch (error) {
       return { ok: false, error: friendly(error) };
@@ -149,13 +161,17 @@ export const updateUser = createServerFn({ method: 'POST' })
         const { error } = await db.from('profiles').upsert({ id: data.id, name: data.name }, { onConflict: 'id' });
         if (error) throw error;
       }
-      if (data.role) await setRole(data.id, data.role);
+      if (data.role && data.role !== current) {
+        await setRole(data.id, data.role);
+        await guardian({ event_type: 'role_changed', actor_user_id: context.userId, metadata: { alvo_id: data.id, nivel_anterior: current, nivel_novo: data.role } });
+      }
       if (data.password || data.active !== undefined) {
         const { error } = await db.auth.admin.updateUserById(data.id, {
           ...(data.password ? { password: data.password } : {}),
           ...(data.active !== undefined ? { ban_duration: data.active ? 'none' : BAN_FOREVER } : {}),
         });
         if (error) throw error;
+        if (data.active === false) await guardian({ event_type: 'member_deactivated', actor_user_id: context.userId, metadata: { alvo_id: data.id } });
       }
       return { ok: true };
     } catch (error) {

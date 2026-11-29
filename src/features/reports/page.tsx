@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { useSales } from '@/features/sales/data';
 import { Shell } from '@/features/sales/shared';
+import { guardianTrack } from '@/features/guardian/guardian';
 import { stages } from '@/features/sales/model';
 import { demoTickets } from '@/features/support/demo';
 import { priorityLabel, statusLabel, ticketOrigin, channelLabel, type Ticket } from '@/features/support/model';
@@ -92,6 +93,8 @@ export function ReportsPage() {
   function exportCurrent() {
     const name = (n: string) => `iax-${n}-${period}-${stamp()}.csv`;
     const ownerOf = (id: string | null) => profiles.find((p) => p.id === id)?.name ?? '';
+    // IAX Guardian: registra a exportação (sem os dados, só o tipo e o período).
+    if (!demo) void guardianTrack({ data: { event_type: 'report_exported', metadata: { relatorio: tab, periodo: period } } }).catch(() => undefined);
     if (tab === 'funil') {
       const r = funnelReport(leads, profiles, start, owner);
       downloadCsv(name('funil'), toCsv(['Empresa', 'Etapa', 'Origem', 'Canal', 'Responsável', 'Criado em', 'Próxima ação', 'Data da próxima ação'],

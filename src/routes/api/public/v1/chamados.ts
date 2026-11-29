@@ -10,6 +10,7 @@ export const Route = createFileRoute("/api/public/v1/chamados")({
         const api = await import("@/features/support/api.server");
         const auth = await api.authenticate(request);
         if ("response" in auth) return auth.response;
+        await (await import("@/features/guardian/guardian.server")).sendGuardianEvent({ event_type: "api_read", actor_user_id: `sistema:${auth.client.system}`, metadata: { recurso: "listar_chamados" } }, request);
         const params = Object.fromEntries(new URL(request.url).searchParams);
         const query = api.ListQuery.safeParse(params);
         if (!query.success) return api.apiError(422, "invalid_query", "Parâmetros inválidos.", api.zodDetails(query.error));

@@ -8,6 +8,7 @@ export const Route = createFileRoute("/api/public/v1/chamados/$id")({
         const api = await import("@/features/support/api.server");
         const auth = await api.authenticate(request);
         if ("response" in auth) return auth.response;
+        await (await import("@/features/guardian/guardian.server")).sendGuardianEvent({ event_type: "api_read", actor_user_id: `sistema:${auth.client.system}`, metadata: { recurso: "consultar_chamado" } }, request);
         try {
           const ticket = await api.findTicket(auth.client, params.id);
           if (!ticket) return api.apiError(404, "not_found", "Chamado não encontrado para este sistema.");

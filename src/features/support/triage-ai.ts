@@ -161,6 +161,11 @@ export const triageTicket = createServerFn({ method: "POST" })
         ok: false,
         error: "A IA ainda não está ativada neste projeto. Ative o AI Gateway no Lovable.",
       };
+    await import("@/features/guardian/guardian.server")
+      .then(({ sendGuardianEvent }) =>
+        sendGuardianEvent({ event_type: "ai_prompt", actor_user_id: context.userId, metadata: { recurso: "triagem_chamado" } }),
+      )
+      .catch(() => undefined);
 
     let ticketContext: string[] = [];
     let system = data.system;

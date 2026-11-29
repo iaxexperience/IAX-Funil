@@ -4,6 +4,7 @@ import { ArrowLeft, Mail, Lock, Eye, EyeOff, User, Check, Loader2 } from "lucide
 import { supabase } from "@/integrations/supabase/client";
 import { Brand } from "@/features/sales/shared";
 import { meta } from "@/features/sales/model";
+import { guardianLoginCheck, guardianLoginFailed, guardianTrack } from "@/features/guardian/guardian";
 
 export const Route = createFileRoute("/auth")({
   head: () => meta("Entrar", "Acesso à central comercial IAX."),
@@ -23,6 +24,7 @@ const AUTH_MESSAGES: Record<string, string> = {
   "new password should be different": "A nova senha precisa ser diferente da anterior.",
   "for security purposes": "Aguarde alguns minutos antes de tentar de novo.",
   "rate limit": "Muitas tentativas seguidas. Aguarde um pouco e tente de novo.",
+  guardian_blocked: "Acesso bloqueado pela segurança (IAX Guardian). Fale com o administrador.",
 };
 
 function authMessage(err: unknown): string {
@@ -116,8 +118,15 @@ function AuthRoute() {
     setNotice("");
     try {
       if (mode === "entrar") {
+        // IAX Guardian: consulta a decisão antes de entrar (falha aberta: se não responder, segue).
+        const decision = await guardianLoginCheck({ data: { email } }).catch(() => ({ allow: true }));
+        if (!decision.allow) throw new Error("guardian_blocked");
         const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
-        if (signInError) throw signInError;
+        if (signInError) {
+          void guardianLoginFailed({ data: { email, reason: signInError.message.slice(0, 60) } }).catch(() => undefined);
+          throw signInError;
+        }
+        void guardianTrack({ data: { event_type: "login_success", metadata: {} } }).catch(() => undefined);
         await navigate({ to: "/inbox", search: {} });
       } else if (mode === "criar") {
         const { data, error: signUpError } = await supabase.auth.signUp({
