@@ -1,155 +1,95 @@
--- =====================================================================================
---  IAX Funil · API de chamados (tickets) para os sistemas da IAX
---  FindFlow, Pulse Doações, Pulse PEP Clinic, Pulse Eleitoral, IAX Guardian e outros
---  abrem chamados aqui pela API; a equipe da IAX atende pela tela "Chamados" do app.
--- -------------------------------------------------------------------------------------
---  Rode DEPOIS do iax-funil-schema.sql (usa public.has_role e a tabela profiles).
---  Pode ser rodado mais de uma vez.
--- =====================================================================================
+-- =====================================================================
+-- IAX Funil · Central de chamados + API para outros sistemas
+-- Rode UMA vez no Supabase próprio (pcdtlgslyndwupqegqqv):
+--   Supabase → SQL Editor → New query → cole tudo → Run.
+-- Pré-requisito: docs/supabase/iax-funil-schema.sql já aplicado (profiles, has_role).
+-- Conteúdo idêntico à migração do Lovable (drizzle/migrations/0002_support_tickets_api_notifications.sql).
+-- =====================================================================
 
-begin;
-
--- -------------------------------------------------------------------------------------
--- 1. Sistemas autorizados a usar a API (uma chave por sistema; só o hash fica salvo)
--- -------------------------------------------------------------------------------------
-create table if not exists public.api_clients (
-  id           uuid primary key default gen_random_uuid(),
-  system       text not null unique check (system ~ '^[a-z0-9][a-z0-9-]{1,39}$'),  -- ex.: findflow, pulse-doacoes
-  name         text not null,                                                      -- ex.: FindFlow
-  key_hash     text not null unique,                                               -- SHA-256 da chave (hex)
-  key_prefix   text not null,                                                      -- primeiros caracteres, para identificar
-  active       boolean not null default true,
-  created_by   uuid references public.profiles(id),
-  created_at   timestamptz not null default now(),
-  last_used_at timestamptz
+CREATE TABLE public.api_clients (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), system text NOT NULL UNIQUE CHECK(system ~ '^[a-z0-9][a-z0-9-]{1,39}$'), name text NOT NULL CHECK(char_length(name) BETWEEN 2 AND 120), key_hash text NOT NULL UNIQUE, key_prefix text NOT NULL, active boolean NOT NULL DEFAULT true, created_by uuid REFERENCES public.profiles(id), created_at timestamptz NOT NULL DEFAULT now(), last_used_at timestamptz
 );
-
--- -------------------------------------------------------------------------------------
--- 2. Chamados
--- -------------------------------------------------------------------------------------
-create sequence if not exists public.ticket_number_seq start 1001;
-
-create table if not exists public.tickets (
-  id                uuid primary key default gen_random_uuid(),
-  number            bigint not null unique default nextval('public.ticket_number_seq'),
-  system            text not null references public.api_clients(system) on update cascade,
-  external_ref      text,                     -- id do chamado/cliente no sistema de origem (evita duplicar)
-  title             text not null check (char_length(title) between 3 and 200),
-  description       text not null default '' check (char_length(description) <= 10000),
-  category          text not null default 'Suporte',
-  priority          text not null default 'média' check (priority in ('baixa', 'média', 'alta', 'urgente')),
-  status            text not null default 'aberto' check (status in ('aberto', 'em_andamento', 'aguardando_cliente', 'resolvido', 'fechado')),
-  requester_name    text not null default '',
-  requester_email   text not null default '',
-  requester_phone   text not null default '',
-  requester_company text not null default '',
-  metadata          jsonb not null default '{}',
-  assigned_to       uuid references public.profiles(id),
-  first_response_at timestamptz,
-  resolved_at       timestamptz,
-  created_at        timestamptz not null default now(),
-  updated_at        timestamptz not null default now(),
-  unique (system, external_ref)
+GRANT SELECT(id,system,name,key_prefix,active,created_by,created_at,last_used_at), INSERT(system,name,key_hash,key_prefix,created_by), UPDATE(active,key_hash,key_prefix) ON public.api_clients TO authenticated;
+GRANT ALL ON public.api_clients TO service_role;
+ALTER TABLE public.api_clients ENABLE ROW LEVEL SECURITY;
+CREATE POLICY api_clients_admin ON public.api_clients FOR ALL TO authenticated USING(public.has_role(auth.uid(),'admin')) WITH CHECK(public.has_role(auth.uid(),'admin') AND created_by=auth.uid());
+CREATE SEQUENCE public.ticket_number_seq START 1001;
+CREATE TABLE public.tickets (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), number bigint NOT NULL UNIQUE DEFAULT nextval('public.ticket_number_seq'), system text NOT NULL REFERENCES public.api_clients(system), external_ref text, title text NOT NULL CHECK(char_length(title) BETWEEN 3 AND 200), description text NOT NULL DEFAULT '', category text NOT NULL DEFAULT 'Suporte', priority text NOT NULL DEFAULT 'média' CHECK(priority IN ('baixa','média','alta','urgente')), status text NOT NULL DEFAULT 'aberto' CHECK(status IN ('aberto','em_andamento','aguardando_cliente','resolvido','fechado')), requester_name text NOT NULL DEFAULT '', requester_email text NOT NULL DEFAULT '', requester_phone text NOT NULL DEFAULT '', requester_company text NOT NULL DEFAULT '', metadata jsonb NOT NULL DEFAULT '{}', assigned_to uuid REFERENCES public.profiles(id), first_response_at timestamptz, resolved_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), UNIQUE(system,external_ref)
 );
-create index if not exists tickets_status_created on public.tickets (status, created_at desc);
-create index if not exists tickets_system_created on public.tickets (system, created_at desc);
-
--- Histórico: abertura, mensagens (públicas ou internas), mudanças de status e de responsável.
-create table if not exists public.ticket_events (
-  id          uuid primary key default gen_random_uuid(),
-  ticket_id   uuid not null references public.tickets on delete cascade,
-  kind        text not null check (kind in ('criado', 'mensagem', 'status', 'atribuicao')),
-  author_type text not null check (author_type in ('sistema', 'equipe')),
-  author_id   uuid references public.profiles(id),
-  author_name text not null default '',
-  body        text not null default '' check (char_length(body) <= 10000),
-  is_public   boolean not null default true,   -- false = nota interna, não aparece para o sistema de origem
-  from_status text,
-  to_status   text,
-  created_at  timestamptz not null default now()
+GRANT SELECT, UPDATE(status,priority,assigned_to) ON public.tickets TO authenticated;
+GRANT ALL ON public.tickets TO service_role;
+GRANT USAGE ON SEQUENCE public.ticket_number_seq TO service_role;
+ALTER TABLE public.tickets ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tickets_read ON public.tickets FOR SELECT TO authenticated USING(public.has_role(auth.uid(),'admin') OR assigned_to=auth.uid());
+CREATE POLICY tickets_update ON public.tickets FOR UPDATE TO authenticated USING(public.has_role(auth.uid(),'admin') OR assigned_to=auth.uid()) WITH CHECK(public.has_role(auth.uid(),'admin') OR assigned_to=auth.uid());
+CREATE TABLE public.ticket_events (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), sequence bigint GENERATED ALWAYS AS IDENTITY UNIQUE, ticket_id uuid NOT NULL REFERENCES public.tickets(id) ON DELETE CASCADE, kind text NOT NULL CHECK(kind IN ('criado','mensagem','status','atribuicao')), author_type text NOT NULL CHECK(author_type IN ('sistema','equipe')), author_id uuid REFERENCES public.profiles(id), author_name text NOT NULL DEFAULT '', body text NOT NULL DEFAULT '', is_public boolean NOT NULL DEFAULT true, from_status text, to_status text, created_at timestamptz NOT NULL DEFAULT now()
 );
-create index if not exists ticket_events_ticket_created on public.ticket_events (ticket_id, created_at);
+GRANT SELECT, INSERT(ticket_id,kind,author_type,author_id,author_name,body,is_public) ON public.ticket_events TO authenticated;
+GRANT ALL ON public.ticket_events TO service_role;
+GRANT USAGE,SELECT ON SEQUENCE public.ticket_events_sequence_seq TO authenticated,service_role;
+ALTER TABLE public.ticket_events ENABLE ROW LEVEL SECURITY;
+CREATE POLICY events_read ON public.ticket_events FOR SELECT TO authenticated USING(EXISTS(SELECT 1 FROM public.tickets t WHERE t.id=ticket_id AND (public.has_role(auth.uid(),'admin') OR t.assigned_to=auth.uid())));
+CREATE POLICY events_insert ON public.ticket_events FOR INSERT TO authenticated WITH CHECK(kind='mensagem' AND author_type='equipe' AND author_id=auth.uid() AND char_length(body) BETWEEN 1 AND 10000 AND EXISTS(SELECT 1 FROM public.tickets t WHERE t.id=ticket_id AND t.status<>'fechado' AND (public.has_role(auth.uid(),'admin') OR t.assigned_to=auth.uid())));
+CREATE TABLE public.ticket_notifications (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE, ticket_id uuid NOT NULL REFERENCES public.tickets(id) ON DELETE CASCADE, event_id uuid NOT NULL REFERENCES public.ticket_events(id) ON DELETE CASCADE, read_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(user_id,event_id)
+);
+GRANT SELECT,UPDATE(read_at) ON public.ticket_notifications TO authenticated;
+GRANT ALL ON public.ticket_notifications TO service_role;
+ALTER TABLE public.ticket_notifications ENABLE ROW LEVEL SECURITY;
+CREATE POLICY notifications_read ON public.ticket_notifications FOR SELECT TO authenticated USING(user_id=auth.uid() AND EXISTS(SELECT 1 FROM public.tickets t WHERE t.id=ticket_id AND (public.has_role(auth.uid(),'admin') OR t.assigned_to=auth.uid())));
+CREATE POLICY notifications_update ON public.ticket_notifications FOR UPDATE TO authenticated USING(user_id=auth.uid()) WITH CHECK(user_id=auth.uid());
+CREATE INDEX tickets_system_created ON public.tickets(system,created_at DESC);
+CREATE INDEX ticket_events_ticket_created ON public.ticket_events(ticket_id,sequence);
+CREATE INDEX notifications_user_unread ON public.ticket_notifications(user_id,created_at DESC) WHERE read_at IS NULL;
+CREATE FUNCTION public.support_ticket_touch() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF auth.uid() IS NOT NULL AND NOT public.has_role(auth.uid(),'admin') AND NEW.assigned_to IS DISTINCT FROM OLD.assigned_to THEN RAISE EXCEPTION 'Somente administradores atribuem chamados'; END IF;
+ NEW.updated_at:=now();
+ IF NEW.status IS DISTINCT FROM OLD.status THEN
+  INSERT INTO public.ticket_events(ticket_id,kind,author_type,author_id,from_status,to_status) VALUES(NEW.id,'status',CASE WHEN auth.uid() IS NULL THEN 'sistema' ELSE 'equipe' END,auth.uid(),OLD.status,NEW.status);
+  NEW.resolved_at:=CASE WHEN NEW.status IN ('resolvido','fechado') THEN now() ELSE NULL END;
+ END IF;
+ IF NEW.assigned_to IS DISTINCT FROM OLD.assigned_to THEN INSERT INTO public.ticket_events(ticket_id,kind,author_type,author_id,body,is_public) VALUES(NEW.id,'atribuicao','equipe',auth.uid(),'Responsável atualizado',false); END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER support_ticket_touch BEFORE UPDATE ON public.tickets FOR EACH ROW EXECUTE FUNCTION public.support_ticket_touch();
+CREATE FUNCTION public.support_event_notify() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ INSERT INTO public.ticket_notifications(user_id,ticket_id,event_id)
+ SELECT p.id,NEW.ticket_id,NEW.id FROM public.profiles p JOIN public.tickets t ON t.id=NEW.ticket_id
+ WHERE (public.has_role(p.id,'admin') OR p.id=t.assigned_to) AND p.id IS DISTINCT FROM NEW.author_id;
+ IF NEW.kind='mensagem' AND NEW.author_type='equipe' AND NEW.is_public THEN UPDATE public.tickets SET first_response_at=coalesce(first_response_at,now()),updated_at=now() WHERE id=NEW.ticket_id; END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER support_event_notify AFTER INSERT ON public.ticket_events FOR EACH ROW EXECUTE FUNCTION public.support_event_notify();
+CREATE FUNCTION public.support_create_ticket(_system text,_input jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE t public.tickets; was_created boolean:=false;
+BEGIN
+ INSERT INTO public.tickets(system,external_ref,title,description,category,priority,requester_name,requester_email,requester_phone,requester_company,metadata)
+ VALUES(_system,_input->>'external_ref',_input->>'title',coalesce(_input->>'description',''),coalesce(_input->>'category','Suporte'),coalesce(_input->>'priority','média'),coalesce(_input->'requester'->>'name',''),coalesce(_input->'requester'->>'email',''),coalesce(_input->'requester'->>'phone',''),coalesce(_input->'requester'->>'company',''),coalesce(_input->'metadata','{}'))
+ ON CONFLICT(system,external_ref) DO NOTHING RETURNING * INTO t;
+ IF t.id IS NOT NULL THEN
+  was_created:=true;
+  INSERT INTO public.ticket_events(ticket_id,kind,author_type,author_name,body) VALUES(t.id,'criado','sistema',t.requester_name,t.description);
+ ELSE SELECT * INTO t FROM public.tickets WHERE system=_system AND external_ref=_input->>'external_ref'; END IF;
+ RETURN jsonb_build_object('ticket',to_jsonb(t),'created',was_created);
+END $$;
+REVOKE ALL ON FUNCTION public.support_create_ticket(text,jsonb) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.support_create_ticket(text,jsonb) TO service_role;
+CREATE FUNCTION public.support_system_message(_system text,_ticket uuid,_body text,_author text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE t public.tickets; e public.ticket_events;
+BEGIN
+ SELECT * INTO t FROM public.tickets WHERE id=_ticket AND system=_system FOR UPDATE;
+ IF t.id IS NULL THEN RAISE EXCEPTION 'ticket_not_found'; END IF;
+ IF t.status='fechado' THEN RAISE EXCEPTION 'ticket_closed'; END IF;
+ INSERT INTO public.ticket_events(ticket_id,kind,author_type,author_name,body) VALUES(t.id,'mensagem','sistema',_author,_body) RETURNING * INTO e;
+ UPDATE public.tickets SET status=CASE WHEN status IN ('aguardando_cliente','resolvido') THEN 'em_andamento' ELSE status END,updated_at=now() WHERE id=t.id;
+ RETURN to_jsonb(e);
+END $$;
+REVOKE ALL ON FUNCTION public.support_system_message(text,uuid,text,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.support_system_message(text,uuid,text,text) TO service_role;
 
--- -------------------------------------------------------------------------------------
--- 3. Automação
--- -------------------------------------------------------------------------------------
--- Mantém updated_at, registra a mudança de status no histórico e as datas de resolução.
-create or replace function public.ticket_touch()
-returns trigger language plpgsql security definer set search_path = public as $$
-begin
-  new.updated_at := now();
-  if new.status is distinct from old.status then
-    insert into public.ticket_events (ticket_id, kind, author_type, author_id, author_name, from_status, to_status, is_public)
-    values (new.id, 'status', case when auth.uid() is null then 'sistema' else 'equipe' end, auth.uid(),
-            coalesce((select name from public.profiles where id = auth.uid()), ''), old.status, new.status, true);
-    if new.status in ('resolvido', 'fechado') and old.status not in ('resolvido', 'fechado') then
-      new.resolved_at := now();
-    elsif new.status not in ('resolvido', 'fechado') then
-      new.resolved_at := null;
-    end if;
-  end if;
-  return new;
-end $$;
-
-drop trigger if exists ticket_touch on public.tickets;
-create trigger ticket_touch
-  before update on public.tickets
-  for each row execute function public.ticket_touch();
-
--- Primeira resposta pública da equipe marca o tempo de primeira resposta.
-create or replace function public.ticket_first_response()
-returns trigger language plpgsql security definer set search_path = public as $$
-begin
-  if new.kind = 'mensagem' and new.author_type = 'equipe' and new.is_public then
-    update public.tickets set first_response_at = now()
-    where id = new.ticket_id and first_response_at is null;
-  end if;
-  return new;
-end $$;
-
-drop trigger if exists ticket_first_response on public.ticket_events;
-create trigger ticket_first_response
-  after insert on public.ticket_events
-  for each row execute function public.ticket_first_response();
-
--- -------------------------------------------------------------------------------------
--- 4. Permissões (RLS)
---    Equipe logada: lê e atende chamados. Só administradores gerenciam as chaves.
---    A API dos sistemas grava pelo servidor (service_role), nunca pelo navegador.
--- -------------------------------------------------------------------------------------
-alter table public.api_clients   enable row level security;
-alter table public.tickets       enable row level security;
-alter table public.ticket_events enable row level security;
-
--- O hash da chave nunca é exposto ao app: só estas colunas podem ser lidas.
-revoke all on public.api_clients from authenticated;
-grant select (id, system, name, key_prefix, active, created_by, created_at, last_used_at) on public.api_clients to authenticated;
-grant insert (system, name, key_hash, key_prefix, created_by) on public.api_clients to authenticated;
-grant update (name, key_hash, key_prefix, active) on public.api_clients to authenticated;
-grant select, update on public.tickets to authenticated;
-grant select, insert on public.ticket_events to authenticated;
-grant usage on sequence public.ticket_number_seq to service_role;
-grant all on public.api_clients, public.tickets, public.ticket_events to service_role;
-
-drop policy if exists api_clients_admin_read on public.api_clients;
-create policy api_clients_admin_read on public.api_clients for select to authenticated
-  using (public.has_role(auth.uid(), 'admin'));
-drop policy if exists api_clients_admin_insert on public.api_clients;
-create policy api_clients_admin_insert on public.api_clients for insert to authenticated
-  with check (public.has_role(auth.uid(), 'admin') and created_by = auth.uid());
-drop policy if exists api_clients_admin_update on public.api_clients;
-create policy api_clients_admin_update on public.api_clients for update to authenticated
-  using (public.has_role(auth.uid(), 'admin')) with check (public.has_role(auth.uid(), 'admin'));
-
-drop policy if exists tickets_team_read on public.tickets;
-create policy tickets_team_read on public.tickets for select to authenticated using (true);
-drop policy if exists tickets_team_update on public.tickets;
-create policy tickets_team_update on public.tickets for update to authenticated using (true) with check (true);
-
-drop policy if exists ticket_events_team_read on public.ticket_events;
-create policy ticket_events_team_read on public.ticket_events for select to authenticated using (true);
-drop policy if exists ticket_events_team_insert on public.ticket_events;
-create policy ticket_events_team_insert on public.ticket_events for insert to authenticated
-  with check (author_type = 'equipe' and author_id = auth.uid());
-
-commit;
+-- Atualiza o cache do PostgREST para a API enxergar as tabelas novas na hora.
+NOTIFY pgrst, 'reload schema';
