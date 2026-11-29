@@ -2123,3 +2123,8 @@ html:has(.sk) { scroll-behavior:smooth; scroll-padding-top:96px; }
 /* Cartões da Agenda: o Button tem altura fixa (h-9); deixa o cartão crescer com o conteúdo */
 .ag-tile.ag-tile { height:auto; min-height:92px; padding:12px 8px 14px; gap:4px; white-space:normal; justify-content:center; }
 .ag-tile.ag-tile strong { font-size:26px; line-height:1.1; }
+
+/* Logo do menu lateral: cores originais sobre cartão branco */
+.sidebar-brand { height:auto; padding:14px 14px 12px; border-bottom:0; }
+.sidebar .sidebar-brand .brand { width:100%; display:flex; justify-content:center; padding:10px 12px; border-radius:12px; background:oklch(1 0 0); box-shadow:0 2px 10px oklch(0.2 0.08 264 / 0.25); }
+.sidebar .sidebar-brand .brand .brand-img { height:auto; width:100%; max-width:170px; margin:0; }

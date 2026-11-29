@@ -43,7 +43,7 @@ function Logo({ className = '', dark = false }: { className?: string; dark?: boo
       src={dark ? '/img/iax-logo-nova-escuro.png' : '/img/iax-logo-nova.png'}
       alt="IAX · Inteligência Artificial Experience"
       width={1000}
-      height={402}
+      height={dark ? 402 : 460}
     />
   );
 }
