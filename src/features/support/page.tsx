@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { getRouteApi } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ArrowLeft, Building2, Lock, Mail, Phone, Search, Send, Ticket as TicketIcon, User, AlertTriangle, Inbox } from 'lucide-react';
+import { ArrowLeft, Sparkles, Building2, Lock, Mail, Phone, Search, Send, Ticket as TicketIcon, User, AlertTriangle, Inbox } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { useSales } from '@/features/sales/data';
 import { Shell } from '@/features/sales/shared';
 import { useTicketNotices } from './data';
 import { demoEvents, demoTickets } from './demo';
+import { TriageDialog } from './triage-panel';
 import { knownSystems, priorityLabel, statusLabel, ticketPriorities, ticketStatuses, type Ticket, type TicketEvent, type TicketPriority, type TicketStatus } from './model';
 
 export type SupportSearch = { ticket?: string; system?: string; status?: string; priority?: string; q?: string };
@@ -30,6 +31,7 @@ export function SupportPage() {
   const queryClient = useQueryClient();
   const { markRead } = useTicketNotices();
   const [demoState, setDemoState] = useState({ tickets: demoTickets, events: demoEvents });
+  const [triageOpen, setTriageOpen] = useState(false);
 
   const ticketsQuery = useQuery({
     queryKey: ['support-tickets', user?.id],
@@ -60,7 +62,15 @@ export function SupportPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected?.id, demo]);
 
-  const setSearch = (patch: Partial<SupportSearch>) => void navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true });
+  const setSearch = (patch: { [K in keyof SupportSearch]?: string | undefined }) =>
+    void navigate({
+      search: (prev) => {
+        const next: Record<string, string | undefined> = { ...prev, ...patch };
+        for (const k of Object.keys(next)) if (!next[k]) delete next[k];
+        return next as SupportSearch;
+      },
+      replace: true,
+    });
 
   const filtered = useMemo(() => {
     const q = (search.q ?? '').toLowerCase();
@@ -119,7 +129,7 @@ export function SupportPage() {
   const missing = !demo && isMissingTable(ticketsQuery.error);
 
   return (
-    <Shell area="Chamados" onNew={() => void navigate({ to: '/integracoes' })} newLabel="Autorizar sistema">
+    <Shell area="Chamados" onNew={() => setTriageOpen(true)} newLabel="Triagem com IA">
       <div className="ch-page">
         <div className="ch-stats">
           <button type="button" className={search.status === 'aberto' ? 'active' : ''} onClick={() => setSearch({ status: search.status === 'aberto' ? undefined : 'aberto' })}><strong>{counts.abertos}</strong><span>Novos</span></button>
@@ -178,6 +188,7 @@ export function SupportPage() {
           )}
         </div>
       </div>
+      {triageOpen && <TriageDialog open onClose={() => setTriageOpen(false)} />}
     </Shell>
   );
 }
@@ -189,6 +200,7 @@ function TicketDetail({ ticket: t, events, loading, admin, profiles, onBack, onU
   const [body, setBody] = useState('');
   const [internal, setInternal] = useState(false);
   const [sending, setSending] = useState(false);
+  const [triage, setTriage] = useState(false);
   const closed = t.status === 'fechado';
   const owner = profiles.find((p) => p.id === t.assigned_to)?.name;
 
@@ -209,6 +221,7 @@ function TicketDetail({ ticket: t, events, loading, admin, profiles, onBack, onU
           <small>#{t.number} · {systemName(t.system)}{t.external_ref ? ` · ref. ${t.external_ref}` : ''}</small>
           <h2>{t.title}</h2>
         </div>
+        <Button size="sm" variant="outline" className="ch-ai-btn" onClick={() => setTriage(true)}><Sparkles size={14} />Triagem IA</Button>
       </header>
 
       <div className="ch-controls">
@@ -271,6 +284,7 @@ function TicketDetail({ ticket: t, events, loading, admin, profiles, onBack, onU
           </div>
         </>}
       </form>
+      {triage && <TriageDialog open ticket={t} onClose={() => setTriage(false)} onApply={({ priority, response }) => { if (priority !== t.priority) void onUpdate({ priority }); if (!closed) { setInternal(false); setBody(response); } toast.success('Prioridade aplicada. Revise a resposta e envie.'); }} />}
     </section>
   );
 }
