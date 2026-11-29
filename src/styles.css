@@ -2189,3 +2189,34 @@ html:has(.sk) { scroll-behavior:smooth; scroll-padding-top:96px; }
   .apd-section { padding:16px; }
   .apd-flow { grid-template-columns:1fr 1fr; }
 }
+
+/* ===================== Chamados: origem (Leo / manual) e novo chamado ===================== */
+.ch-toolbar { display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; margin-bottom:-4px; }
+.ch-channel { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:20px; font-size:11px; font-weight:600; white-space:nowrap; background:var(--muted); color:var(--muted-foreground); }
+.ch-channel.leo { background:oklch(0.94 0.05 290); color:oklch(0.45 0.17 290); }
+.ch-channel.manual { background:oklch(0.95 0.04 200); color:oklch(0.42 0.1 210); }
+.ch-origin-note { display:flex; align-items:center; gap:6px; padding:8px 16px; border-bottom:1px solid var(--border); font-size:12.5px; color:var(--muted-foreground); }
+.ch-leo { border-bottom:1px solid var(--border); background:oklch(0.98 0.015 290); font-size:13px; }
+.ch-leo summary { display:flex; align-items:center; gap:7px; padding:10px 16px; cursor:pointer; font-weight:650; color:oklch(0.42 0.15 290); list-style:none; }
+.ch-leo summary::-webkit-details-marker { display:none; }
+.ch-leo summary:after { content:'▾'; margin-left:auto; transition:transform .15s; }
+.ch-leo:not([open]) summary:after { transform:rotate(-90deg); }
+.ch-leo-summary { margin:0 16px 10px; padding:8px 10px; border-radius:8px; background:var(--card); border:1px solid oklch(0.9 0.04 290); line-height:1.5; }
+.ch-leo-chat { margin:0; padding:0 16px 12px; list-style:none; display:flex; flex-direction:column; gap:6px; max-height:260px; overflow-y:auto; }
+.ch-leo-chat li { max-width:85%; padding:6px 10px; border-radius:10px; background:var(--card); border:1px solid var(--border); display:flex; flex-direction:column; gap:1px; line-height:1.4; }
+.ch-leo-chat li b { font-size:11px; color:var(--muted-foreground); }
+.ch-leo-chat li.leo { align-self:flex-end; background:oklch(0.95 0.04 290); border-color:oklch(0.88 0.06 290); }
+.ch-new-form { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.ch-new-form .full { grid-column:1 / -1; }
+.ch-new-form .field input, .ch-new-form .field select, .ch-new-form .field textarea { width:100%; border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-size:13px; background:var(--background); }
+.ch-new-actions { display:flex; justify-content:flex-end; gap:8px; }
+.apd-two { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.apd-card { padding:14px 16px; border:1px solid var(--border); border-radius:12px; background:var(--background); display:flex; flex-direction:column; gap:8px; }
+.apd-card h3 { display:flex; align-items:center; gap:8px; font-size:15px; font-weight:700; }
+.apd-card h3 svg { color:var(--primary); }
+.apd-card .apd-steps { font-size:13.5px; }
+@media (max-width:900px) {
+  .ch-new-form, .apd-two { grid-template-columns:1fr; }
+  .ch-toolbar { justify-content:stretch; }
+  .ch-toolbar > * { flex:1; }
+}

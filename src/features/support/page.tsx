@@ -23,6 +23,7 @@ import { Shell } from "@/features/sales/shared";
 import { useTicketNotices } from "./data";
 import { demoEvents, demoTickets } from "./demo";
 import { TriageDialog } from "./triage-panel";
+import { ChannelBadge, LeoContext, NewTicketDialog } from "./new-ticket";
 import {
   knownSystems,
   priorityLabel,
@@ -71,6 +72,7 @@ export function SupportPage() {
   const { markRead } = useTicketNotices();
   const [demoState, setDemoState] = useState({ tickets: demoTickets, events: demoEvents });
   const [triageOpen, setTriageOpen] = useState(false);
+  const [newOpen, setNewOpen] = useState(false);
 
   const ticketsQuery = useQuery({
     queryKey: ["support-tickets", user?.id],
@@ -257,8 +259,18 @@ export function SupportPage() {
   const missing = !demo && isMissingTable(ticketsQuery.error);
 
   return (
-    <Shell area="Chamados" onNew={() => setTriageOpen(true)} newLabel="Triagem com IA">
+    <Shell area="Chamados" onNew={() => setNewOpen(true)} newLabel="Novo chamado">
       <div className="ch-page">
+        <div className="ch-toolbar">
+          <Button size="sm" variant="outline" onClick={() => setTriageOpen(true)}>
+            <Sparkles size={14} />
+            Triagem com IA
+          </Button>
+          <Button size="sm" onClick={() => setNewOpen(true)}>
+            <TicketIcon size={14} />
+            Novo chamado manual
+          </Button>
+        </div>
         <div className="ch-stats">
           <button
             type="button"
@@ -406,6 +418,7 @@ export function SupportPage() {
                       <strong className="ch-item-title">{t.title}</strong>
                       <span className="ch-item-meta">
                         <span className={`ch-status ${t.status}`}>{statusLabel[t.status]}</span>
+                        <ChannelBadge metadata={t.metadata} />
                         <span
                           className={`ch-prio ${t.priority === "média" ? "media" : t.priority}`}
                         >
@@ -443,6 +456,17 @@ export function SupportPage() {
         </div>
       </div>
       {triageOpen && <TriageDialog open onClose={() => setTriageOpen(false)} />}
+      {newOpen && (
+        <NewTicketDialog
+          open
+          onClose={() => setNewOpen(false)}
+          onCreated={(created) => {
+            if ("title" in created) setDemoState((d) => ({ ...d, tickets: [created, ...d.tickets] }));
+            else void refresh();
+            setSearch({ ticket: created.id, status: undefined, priority: undefined, system: undefined, q: undefined });
+          }}
+        />
+      )}
     </Shell>
   );
 }
@@ -584,6 +608,8 @@ function TicketDetail({
           </div>
         )}
       </dl>
+
+      <LeoContext metadata={t.metadata} />
 
       <ol className="ch-timeline">
         {loading && <li className="ch-event note">Carregando histórico…</li>}

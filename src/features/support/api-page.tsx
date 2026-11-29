@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
-import { BookOpen, Check, Copy, KeyRound, ShieldCheck, Ticket, Bell, AlertTriangle, Code2, ListChecks, Send, Search, List } from 'lucide-react';
+import { BookOpen, Check, Copy, KeyRound, ShieldCheck, Ticket, Bell, AlertTriangle, Code2, ListChecks, Send, Search, List, Bot, PenLine } from 'lucide-react';
 import { toast } from 'sonner';
 import { Shell } from '@/features/sales/shared';
 import { useSales } from '@/features/sales/data';
@@ -11,6 +11,7 @@ import { knownSystems, priorityLabel, statusLabel, ticketPriorities, ticketStatu
 
 const sections = [
   { id: 'visao', label: 'Visão geral', icon: BookOpen },
+  { id: 'origem', label: 'Leo ou manual', icon: Bot },
   { id: 'chaves', label: 'Sistemas e chaves', icon: KeyRound },
   { id: 'autenticacao', label: 'Autenticação', icon: ShieldCheck },
   { id: 'abrir', label: 'Abrir chamado', icon: Ticket },
@@ -115,6 +116,49 @@ export function ApiDocsPage() {
       external_ref: 'FF-2026-000123',
       requester: { name: 'Juliana Prado', email: 'juliana@cliente.com.br', phone: '+55 83 99999-0000', company: 'Inovar Imóveis' },
       metadata: { conta_id: 'acc_812', versao_app: '4.12.0', url: '/leads/importar' },
+      channel: 'manual',
+    },
+    null,
+    2,
+  );
+
+  const leoBody = JSON.stringify(
+    {
+      title: 'Importação de planilha trava em 80%',
+      priority: 'alta',
+      external_ref: 'FF-LEO-conv_8812',
+      channel: 'leo',
+      ai_summary: 'Cliente não consegue importar a planilha de leads: para em 80% com erro de validação na coluna telefone. Já tentou CSV UTF-8.',
+      conversation: [
+        { role: 'cliente', text: 'Oi Leo, a importação da minha planilha trava em 80%.', at: '2026-11-29T14:00:05Z' },
+        { role: 'leo', text: 'Aparece alguma mensagem de erro?', at: '2026-11-29T14:00:07Z' },
+        { role: 'cliente', text: 'Sim, falha de validação na coluna telefone.', at: '2026-11-29T14:00:40Z' },
+        { role: 'leo', text: 'Vou abrir um chamado para a equipe técnica da IAX.', at: '2026-11-29T14:01:02Z' },
+      ],
+      requester: { name: 'Juliana Prado', email: 'juliana@cliente.com.br', company: 'Inovar Imóveis' },
+      metadata: { conta_id: 'acc_812', conversa_id: 'conv_8812' },
+    },
+    null,
+    2,
+  );
+
+  const leoTool = JSON.stringify(
+    {
+      type: 'function',
+      function: {
+        name: 'abrir_chamado',
+        description: 'Abre um chamado para a equipe de suporte da IAX quando o Leo não consegue resolver ou o cliente pede atendimento humano.',
+        parameters: {
+          type: 'object',
+          required: ['title', 'ai_summary', 'priority'],
+          properties: {
+            title: { type: 'string', description: 'Resumo curto do problema (3–200 caracteres).' },
+            ai_summary: { type: 'string', description: 'O que o cliente relatou e o que já foi tentado.' },
+            priority: { type: 'string', enum: [...ticketPriorities] },
+            category: { type: 'string', description: 'Erro, Dúvida, Acesso, Financeiro…' },
+          },
+        },
+      },
     },
     null,
     2,
@@ -306,6 +350,42 @@ $chamado = $res->json('data'); // ['number' => 1012, 'status' => 'aberto', ...]`
             </ul>
           </Section>
 
+          <Section id="origem" title="Abrir pelo Leo ou de forma manual">
+            <p>
+              A mesma API atende os dois jeitos de abrir chamado no seu sistema. O que muda é o campo <code>channel</code> e o que você manda junto. Nos dois casos a
+              chamada sai do <b>servidor</b> do seu sistema, nunca do navegador ou do app.
+            </p>
+            <div className="apd-two">
+              <div className="apd-card">
+                <h3><Bot size={17} />Pelo Leo (assistente de IA)</h3>
+                <ol className="apd-steps">
+                  <li>O Leo tenta resolver no chat. Se não conseguir (ou o cliente pedir um humano), ele chama a função <code>abrir_chamado</code> do seu backend.</li>
+                  <li>Seu backend envia <code>POST /chamados</code> com <code>channel: "leo"</code>, o <code>ai_summary</code> e a <code>conversation</code>.</li>
+                  <li>Use <code>external_ref</code> = id da conversa: se o Leo repetir a chamada, não duplica.</li>
+                  <li>O Leo responde ao cliente: <i>“Abri o chamado #1012 para a equipe IAX.”</i></li>
+                  <li>Seu backend lê <code>/notificacoes</code> e o Leo repassa no chat as respostas da equipe; o que o cliente escrever depois vai em <code>/mensagens</code>.</li>
+                </ol>
+              </div>
+              <div className="apd-card">
+                <h3><PenLine size={17} />Manual (formulário)</h3>
+                <ol className="apd-steps">
+                  <li>O usuário preenche “Abrir chamado” no seu sistema: título, descrição, prioridade.</li>
+                  <li>Seu backend completa <code>requester</code> com os dados do usuário logado e <code>metadata</code> com conta, versão e página.</li>
+                  <li>Envia <code>POST /chamados</code> com <code>channel: "manual"</code> e <code>external_ref</code> = id do chamado no seu banco.</li>
+                  <li>Mostre o número devolvido (<code>number</code>) e uma tela “Meus chamados” com <code>GET /chamados</code>.</li>
+                </ol>
+                <p className="apd-muted">A equipe IAX também abre chamados manuais direto na tela <Link to="/chamados" search={{}}>Chamados</Link> (botão “Novo chamado manual”), quando o cliente liga ou manda e-mail.</p>
+              </div>
+            </div>
+            <Code label="Chamado aberto pelo Leo · corpo">{leoBody}</Code>
+            <Code label="Ferramenta para o Leo chamar (function calling)">{leoTool}</Code>
+            <ul className="apd-notes">
+              <li>Na fila da equipe aparece o selo <b>Leo · IA</b>, <b>Manual</b> ou <b>Integração</b>, e o chamado mostra o resumo e a conversa do Leo.</li>
+              <li>A triagem com IA da equipe também lê a conversa do Leo para classificar a urgência.</li>
+              <li>Peça ao Leo para confirmar com o cliente antes de abrir, e nunca mande senhas ou dados de cartão na conversa.</li>
+            </ul>
+          </Section>
+
           <Section id="chaves" title="Sistemas e chaves">
             <p>Cada sistema recebe uma chave própria. A chave completa aparece uma única vez, na criação ou renovação — guarde-a no cofre de segredos do servidor do sistema.</p>
             <p className="apd-muted">Identificadores sugeridos: {knownSystems.map((k) => <code key={k.system}>{k.system}</code>)}</p>
@@ -347,6 +427,9 @@ Content-Type: application/json`}</Code>
                 ['requester.phone', 'texto', 'Telefone/WhatsApp do solicitante.'],
                 ['requester.company', 'texto', 'Empresa/cliente do solicitante.'],
                 ['metadata', 'objeto', 'Dados livres para a equipe: id da conta, versão, URL, navegador…'],
+                ['channel', 'leo | manual | api', 'Como o chamado foi aberto no seu sistema. Padrão: api. Aparece como selo na fila da equipe.'],
+                ['ai_summary', 'texto (até 2.000)', 'Resumo do problema escrito pelo Leo. Se a description vier vazia, o resumo vira a descrição.'],
+                ['conversation', 'lista (até 100)', 'Conversa do cliente com o Leo: [{ role: "cliente" | "leo", text, at? }]. Só a equipe IAX vê.'],
               ]}
             />
             <Code label="Corpo da requisição">{createBody}</Code>

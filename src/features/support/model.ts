@@ -2,6 +2,20 @@
 
 export const ticketStatuses = ['aberto', 'em_andamento', 'aguardando_cliente', 'resolvido', 'fechado'] as const;
 export const ticketPriorities = ['baixa', 'média', 'alta', 'urgente'] as const;
+/** Origem do chamado no sistema de origem (fica em metadata.origem). */
+export const ticketChannels = ['leo', 'manual', 'api'] as const;
+export type TicketChannel = (typeof ticketChannels)[number];
+export const channelLabel: Record<TicketChannel, string> = { leo: 'Leo · IA', manual: 'Manual', api: 'Integração' };
+export type LeoMessage = { role: 'cliente' | 'leo'; text: string; at?: string };
+/** Lê origem, resumo e conversa do Leo gravados em metadata. */
+export function ticketOrigin(metadata: Record<string, unknown> | null | undefined) {
+  const m = metadata ?? {};
+  const channel = (ticketChannels as readonly string[]).includes(String(m['origem'])) ? (m['origem'] as TicketChannel) : 'api';
+  const summary = typeof m['resumo_leo'] === 'string' ? (m['resumo_leo'] as string) : '';
+  const conversation = Array.isArray(m['conversa_leo']) ? (m['conversa_leo'] as LeoMessage[]).filter((x) => x && typeof x.text === 'string') : [];
+  const openedBy = typeof m['aberto_por'] === 'string' ? (m['aberto_por'] as string) : '';
+  return { channel, summary, conversation, openedBy };
+}
 export type TicketStatus = (typeof ticketStatuses)[number];
 export type TicketPriority = (typeof ticketPriorities)[number];
 

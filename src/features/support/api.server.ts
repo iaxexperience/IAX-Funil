@@ -1,7 +1,7 @@
 /* Server-only; imported dynamically inside authenticated API handlers. */
 import { z } from 'zod';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
-import { sha256Hex, type ApiClient, type Ticket, type TicketEvent } from './model';
+import { sha256Hex, ticketOrigin, type ApiClient, type Ticket, type TicketEvent } from './model';
 export { CreateTicket, CreateMessage, ListQuery, NotificationQuery } from './validation';
 import type { CreateTicket, CreateMessage, ListQuery, NotificationQuery } from './validation';
 
@@ -48,10 +48,17 @@ export function publicEvent(e: TicketEvent) {
 }
 export function publicTicket(t: Ticket, events?: TicketEvent[]) {
   // Do not export requester contacts, private metadata, assignment or internal notes.
-  return { id: t.id, number: t.number, system: t.system, external_ref: t.external_ref, title: t.title, description: t.description, category: t.category, priority: t.priority, status: t.status, first_response_at: t.first_response_at, resolved_at: t.resolved_at, created_at: t.created_at, updated_at: t.updated_at, ...(events ? { events: events.filter(e => e.is_public).map(publicEvent) } : {}) };
+  return { id: t.id, number: t.number, system: t.system, channel: ticketOrigin(t.metadata).channel, external_ref: t.external_ref, title: t.title, description: t.description, category: t.category, priority: t.priority, status: t.status, first_response_at: t.first_response_at, resolved_at: t.resolved_at, created_at: t.created_at, updated_at: t.updated_at, ...(events ? { events: events.filter(e => e.is_public).map(publicEvent) } : {}) };
 }
 export async function createTicket(client: ApiClient, input: z.infer<typeof CreateTicket>) {
-  const { data, error } = await supabaseAdmin.rpc('support_create_ticket', { _system: client.system, _input: JSON.parse(JSON.stringify(input)) });
+  return createTicketForSystem(client.system, input);
+}
+/** Grava origem (Leo/manual/API), resumo e conversa do Leo em metadata e cria o chamado. */
+export async function createTicketForSystem(system: string, input: z.infer<typeof CreateTicket>, extra: Record<string, unknown> = {}) {
+  const { channel, ai_summary, conversation, ...rest } = input;
+  const metadata = { ...rest.metadata, origem: channel, ...(ai_summary ? { resumo_leo: ai_summary } : {}), ...(conversation?.length ? { conversa_leo: conversation } : {}), ...extra };
+  const description = rest.description || ai_summary || '';
+  const { data, error } = await supabaseAdmin.rpc('support_create_ticket', { _system: system, _input: JSON.parse(JSON.stringify({ ...rest, description, metadata })) });
   if (error) throw new Error(error.message);
   return data as unknown as { ticket: Ticket; created: boolean };
 }

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ticketPriorities, ticketStatuses } from './model';
+import { ticketChannels, ticketPriorities, ticketStatuses } from './model';
 
 const trimmed = (max: number) => z.string().trim().max(max);
 export const CreateTicket = z.object({
@@ -15,6 +15,15 @@ export const CreateTicket = z.object({
     company: trimmed(160).default(''),
   }).default({ name: '', email: '', phone: '', company: '' }),
   metadata: z.record(z.string().max(100), z.unknown()).default({}),
+  /** Como o chamado foi aberto no sistema de origem: pelo assistente Leo, por formulário manual ou integração automática. */
+  channel: z.enum(ticketChannels).default('api'),
+  /** Resumo do problema escrito pelo Leo (opcional). */
+  ai_summary: trimmed(2000).optional(),
+  /** Conversa do cliente com o Leo antes de abrir o chamado (opcional, até 100 mensagens). */
+  conversation: z
+    .array(z.object({ role: z.enum(['cliente', 'leo']), text: trimmed(4000).min(1), at: z.string().datetime({ offset: true }).optional() }))
+    .max(100)
+    .optional(),
 });
 export const CreateMessage = z.object({ body: trimmed(10_000).min(1), author_name: trimmed(120).default('') });
 export const ListQuery = z.object({

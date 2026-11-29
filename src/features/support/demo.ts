@@ -95,6 +95,25 @@ export const demoTickets: Ticket[] = [
   ),
 ];
 
+// Exemplos de origem: o 1012 veio do Leo (assistente do FindFlow) e o 1010 foi aberto manualmente pela equipe.
+const leo = demoTickets.find((t) => t.number === 1012);
+if (leo)
+  leo.metadata = {
+    origem: "leo",
+    resumo_leo:
+      "Cliente não consegue importar planilha de leads: a importação para em 80% com erro de validação na coluna telefone. Já tentou salvar em CSV UTF-8 e o erro continua.",
+    conversa_leo: [
+      { role: "cliente", text: "Oi Leo, a importação da minha planilha de leads trava em 80%." },
+      { role: "leo", text: "Entendi! Aparece alguma mensagem de erro na tela?" },
+      { role: "cliente", text: 'Sim: "falha de validação" na coluna telefone.' },
+      { role: "leo", text: "Tente salvar o arquivo como CSV UTF-8 e importar de novo, por favor." },
+      { role: "cliente", text: "Fiz isso e continua igual." },
+      { role: "leo", text: "Vou abrir um chamado para a equipe técnica da IAX. Você recebe a resposta por aqui." },
+    ],
+  };
+const manual = demoTickets.find((t) => t.number === 1010);
+if (manual) manual.metadata = { origem: "manual", aberto_por: "Camila Andrade" };
+
 export const demoEvents: TicketEvent[] = demoTickets.flatMap((t, i) => {
   const events: TicketEvent[] = [
     {
