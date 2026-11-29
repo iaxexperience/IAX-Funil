@@ -3,6 +3,18 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 
+// Endereço e chave PÚBLICA do Supabase: se o Worker não tiver as variáveis de execução,
+// usa as de construção (VITE_*), que são públicas e já vão para o navegador.
+// A chave secreta (SUPABASE_SERVICE_ROLE_KEY) continua vindo só dos segredos do Worker.
+function fillPublicSupabaseEnv() {
+  if (typeof process === "undefined" || !process.env) return;
+  const env = process.env;
+  const url = import.meta.env["VITE_SUPABASE_URL"] as string | undefined;
+  const key = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined;
+  if (!env["SUPABASE_URL"] && url) env["SUPABASE_URL"] = url;
+  if (!env["SUPABASE_PUBLISHABLE_KEY"] && key) env["SUPABASE_PUBLISHABLE_KEY"] = key;
+}
+
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
 };
@@ -49,6 +61,7 @@ function isH3SwallowedErrorBody(body: string): boolean {
 // twice and renders garbled.
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    fillPublicSupabaseEnv();
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
