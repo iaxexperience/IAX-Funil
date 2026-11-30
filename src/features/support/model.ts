@@ -1,6 +1,6 @@
 /* Tipos e regras da API de chamados (seguro para navegador e servidor). */
 
-export const ticketStatuses = ['aberto', 'em_andamento', 'aguardando_cliente', 'resolvido', 'fechado'] as const;
+export const ticketStatuses = ['aberto', 'em_andamento', 'aguardando_cliente', 'resolvido', 'parcial', 'reprovado', 'fechado'] as const;
 export const ticketPriorities = ['baixa', 'média', 'alta', 'urgente'] as const;
 /** Origem do chamado no sistema de origem (fica em metadata.origem). */
 export const ticketChannels = ['leo', 'manual', 'api'] as const;
@@ -24,6 +24,8 @@ export const statusLabel: Record<TicketStatus, string> = {
   em_andamento: 'Em andamento',
   aguardando_cliente: 'Aguardando cliente',
   resolvido: 'Resolvido',
+  parcial: 'Parcialmente resolvido',
+  reprovado: 'Reprovado',
   fechado: 'Fechado',
 };
 export const priorityLabel: Record<TicketPriority, string> = { baixa: 'Baixa', média: 'Média', alta: 'Alta', urgente: 'Urgente' };

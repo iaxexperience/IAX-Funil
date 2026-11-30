@@ -2026,7 +2026,7 @@ html:has(.sk) { scroll-behavior:smooth; scroll-padding-top:96px; }
 
 /* ===================== Chamados ===================== */
 .ch-page { flex:1; min-height:0; display:flex; flex-direction:column; gap:14px; padding:16px 20px 20px; overflow:hidden; }
-.ch-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+.ch-stats { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
 .ch-stats button { text-align:left; padding:12px 14px; border-radius:10px; border:1px solid var(--border); background:var(--card); cursor:pointer; display:flex; flex-direction:column; gap:2px; transition:border-color .15s, box-shadow .15s; }
 .ch-stats button:hover { border-color:var(--primary); }
 .ch-stats button.active { border-color:var(--primary); box-shadow:0 0 0 2px color-mix(in oklch, var(--primary) 25%, transparent); }
@@ -2459,3 +2459,7 @@ html:has(.sk) { scroll-behavior:smooth; scroll-padding-top:96px; }
 
 .ch-approval.alert { background:oklch(0.95 0.04 25); color:oklch(0.45 0.17 25); border-color:oklch(0.82 0.1 25); font-weight:600; }
 .ch-alert-chip { display:inline-flex; align-items:center; padding:1px 7px; border-radius:20px; font-size:11px; font-weight:700; background:oklch(0.93 0.06 25); color:oklch(0.48 0.18 25); }
+
+.ch-status.parcial { background:oklch(0.94 0.07 60); color:oklch(0.5 0.14 50); }
+.ch-status.reprovado { background:oklch(0.93 0.06 25); color:oklch(0.5 0.19 25); }
+.ch-alert-chip.ok { background:oklch(0.94 0.06 150); color:oklch(0.42 0.13 150); }

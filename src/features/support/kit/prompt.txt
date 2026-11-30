@@ -18,7 +18,7 @@ URL base da API: __BASE__
 4. Receber respostas (webhook): crie a Edge Function pública "iax-funil-webhook" (verify_jwt = false) com o código "Webhook" desta documentação.
    Ela confere a assinatura X-IAX-Signature (HMAC-SHA256 de `${X-IAX-Timestamp}.${corpo}` com IAX_WEBHOOK_SECRET), grava em iax_funil_mensagens e:
    - para cada evento kind = "mensagem": adiciona no chat do chamado local (external_ref) como "Equipe IAX" (author_name);
-   - atualiza o status local: novo/aberto → Aberto · em_andamento/aguardando_cliente → Em andamento · resolvido → Resolvido (pede aprovação) · fechado → Fechado (chat trancado).
+   - atualiza o status local: novo/aberto → Aberto · em_andamento/aguardando_cliente → Em andamento · resolvido → Resolvido (pede aprovação) · parcial → Parcialmente resolvido · reprovado → Reprovado · fechado → Fechado (chat trancado).
    Responda 200 quando gravar; em erro responda 500 (o IAX Funil reenvia).
 
 5. Aprovação do cliente (regra combinada):
@@ -27,7 +27,7 @@ URL base da API: __BASE__
    - Aprovado → POST {URL}/chamados/ref:{id local}/avaliacao com { "resultado": "aprovado" } e trancar o chat.
    - Aprovado em partes → pedir um comentário curto ("O que ficou faltando?") e enviar { "resultado": "parcial", "comentario": "..." }.
    - Rejeitado → pedir um comentário curto e enviar { "resultado": "rejeitado", "comentario": "..." }.
-   - Em "parcial" e "rejeitado" o IAX Funil REABRE o chamado sozinho e alerta o suporte: o chat continua aberto e o status local volta para Em andamento.
+   - Em "parcial" e "rejeitado" o IAX Funil REABRE o chamado sozinho e alerta o suporte: o chat continua aberto e o status vira Parcialmente resolvido / Reprovado.
    - Sem resposta em 24 h o IAX Funil encerra sozinho e envia status "fechado" pelo webhook: trancar o chat (não precisa de timer no FindFlow).
    - Chat com status "fechado" fica trancado (sem campo de resposta).
    - O assistente Leo usa a MESMA chamada de avaliação (nunca só uma mensagem de texto): quando o cliente pedir para encerrar ou disser que resolveu

@@ -123,7 +123,7 @@ const systemLabels = Object.fromEntries(knownSystems.map((k) => [k.system, k.nam
 
 export function ticketsReport(allTickets: Ticket[], owners: Owner[], start: Date | null, ownerId?: string) {
   const tickets = allTickets.filter((t) => inPeriod(t.created_at, start) && (!ownerId || t.assigned_to === ownerId));
-  const openStatuses = ['aberto', 'em_andamento', 'aguardando_cliente'];
+  const openStatuses = ['aberto', 'em_andamento', 'aguardando_cliente', 'parcial', 'reprovado'];
   const firstResponse = avg(tickets.filter((t) => t.first_response_at).map((t) => minutesBetween(t.created_at, t.first_response_at!)));
   const resolution = avg(tickets.filter((t) => t.resolved_at).map((t) => minutesBetween(t.created_at, t.resolved_at!)));
   const resolved = tickets.filter((t) => t.status === 'resolvido' || t.status === 'fechado').length;

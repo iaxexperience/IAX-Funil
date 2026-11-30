@@ -135,12 +135,14 @@ export async function evaluateTicket(client: ApiClient, ticket: Ticket, input: z
   }
   if (ticket.status === 'fechado') return { error: 'ticket_closed', message: 'Este chamado já foi encerrado. Abra um novo chamado.' };
   const label = input.resultado === 'parcial' ? '⚠️ Cliente aprovou EM PARTES' : '❌ Cliente REJEITOU a solução';
-  // A mensagem do sistema reabre o chamado (Resolvido → Em andamento) e gera o alerta no sino do suporte.
-  await addSystemMessage(client, ticket, { body: `${label}${note} Chamado reaberto automaticamente.`, author_name: author });
+  // A mensagem gera o alerta no sino do suporte; o status vira "Parcialmente resolvido" ou "Reprovado" (chamado reaberto).
+  const ev = await supabaseAdmin.from('ticket_events').insert({ ticket_id: ticket.id, kind: 'mensagem', author_type: 'sistema', author_name: author, body: `${label}${note} Chamado reaberto automaticamente.`, is_public: true });
+  if (ev.error) throw new Error(ev.error.message);
   const priority = ticket.priority === 'urgente' ? 'urgente' : 'alta';
+  const status = input.resultado === 'parcial' ? 'parcial' : 'reprovado';
   const up = await supabaseAdmin
     .from('tickets')
-    .update({ priority, metadata: { ...metadata, avaliacao: { ...avaliacao, alerta: true } } as never })
+    .update({ status, priority, metadata: { ...metadata, avaliacao: { ...avaliacao, alerta: true } } as never })
     .eq('id', ticket.id)
     .select('*')
     .single();

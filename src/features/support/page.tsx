@@ -29,8 +29,8 @@ import { webhookPush } from "./webhooks";
 /** Alerta para o suporte quando o cliente aprovou em partes ou rejeitou (enquanto o chamado não for resolvido de novo). */
 function reopenedAlert(t: Ticket) {
   const r = ((t.metadata ?? {}) as { avaliacao?: { resultado?: string } }).avaliacao?.resultado;
-  if (t.status === "resolvido" || t.status === "fechado") return "";
-  return r === "parcial" ? "Aprovado em partes" : r === "rejeitado" ? "Rejeitado" : "";
+  if (t.status === "fechado") return r === "aprovado" ? "Aprovado ✓" : "";
+  return "";
 }
 import { ChannelBadge, LeoContext, NewTicketDialog } from "./new-ticket";
 import {
@@ -62,7 +62,7 @@ const when = (iso: string) =>
     hour: "2-digit",
     minute: "2-digit",
   });
-const openStatuses: TicketStatus[] = ["aberto", "em_andamento", "aguardando_cliente"];
+const openStatuses: TicketStatus[] = ["aberto", "em_andamento", "aguardando_cliente", "parcial", "reprovado"];
 
 function isMissingTable(error: unknown) {
   const e = error as { code?: string; message?: string } | null;
@@ -187,6 +187,7 @@ export function SupportPage() {
       abertos: tickets.filter((t) => t.status === "aberto").length,
       andamento: tickets.filter((t) => t.status === "em_andamento").length,
       aguardando: tickets.filter((t) => t.status === "aguardando_cliente").length,
+      reprovados: tickets.filter((t) => t.status === "reprovado" || t.status === "parcial").length,
       urgentes: tickets.filter((t) => t.priority === "urgente" && openStatuses.includes(t.status))
         .length,
     }),
@@ -358,6 +359,19 @@ export function SupportPage() {
           </button>
           <button
             type="button"
+            className={`urgent ${search.status === "reprovado" || search.status === "parcial" ? "active" : ""}`}
+            title="Clique de novo para alternar entre Reprovados e Parcialmente resolvidos"
+            onClick={() =>
+              setSearch({
+                status: search.status === "reprovado" ? "parcial" : search.status === "parcial" ? undefined : "reprovado",
+              })
+            }
+          >
+            <strong>{counts.reprovados}</strong>
+            <span>{search.status === "parcial" ? "Parcialmente resolvidos" : "Reprovados / parciais"}</span>
+          </button>
+          <button
+            type="button"
             className={`urgent ${search.priority === "urgente" ? "active" : ""}`}
             onClick={() =>
               setSearch({
@@ -474,7 +488,7 @@ export function SupportPage() {
                         <span className={`ch-status ${t.status}`}>{statusLabel[t.status]}</span>
                         <ChannelBadge metadata={t.metadata} />
                         {reopenedAlert(t) && (
-                          <span className="ch-alert-chip" title="O cliente não aprovou a solução por completo">
+                          <span className="ch-alert-chip ok" title="O cliente aprovou a solução">
                             {reopenedAlert(t)}
                           </span>
                         )}
@@ -732,7 +746,7 @@ function TicketDetail({
                 fecha sozinho em {autoCloseAt.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}.
               </p>
             )}
-            {!autoCloseAt && (evaluation?.resultado === "parcial" || evaluation?.resultado === "rejeitado") && (
+            {(t.status === "parcial" || t.status === "reprovado") && (evaluation?.resultado === "parcial" || evaluation?.resultado === "rejeitado") && (
               <p className="ch-approval alert" role="alert">
                 {evaluation.resultado === "parcial" ? "⚠️ Cliente aprovou EM PARTES" : "❌ Cliente REJEITOU a solução"}
                 {evaluation.comentario ? `: "${evaluation.comentario}"` : "."} O chamado foi reaberto automaticamente: responda o cliente.
