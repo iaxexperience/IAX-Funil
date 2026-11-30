@@ -1,0 +1,66 @@
+// iax-funil.ts — rode SOMENTE no servidor do seu sistema (Edge Function, API, backend).
+// Segredo: IAX_API_KEY = iax_live_... (gerada no IAX Funil → API de chamados → Sistemas e chaves).
+const IAX_API = '__BASE__';
+const KEY: string =
+  (globalThis as any).Deno?.env.get('IAX_API_KEY') ?? (globalThis as any).process?.env?.IAX_API_KEY ?? '';
+
+async function iax(path: string, init: RequestInit = {}) {
+  for (let tentativa = 0; ; tentativa++) {
+    const res = await fetch(`${IAX_API}${path}`, {
+      ...init,
+      headers: { Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json', ...(init.headers ?? {}) },
+    });
+    if (res.status >= 500 && tentativa < 3) { await new Promise((r) => setTimeout(r, 1000 * 2 ** tentativa)); continue; }
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(`IAX Funil ${res.status}: ${json?.error?.code ?? ''} ${json?.error?.message ?? ''}`);
+    return json.data;
+  }
+}
+
+/** 1) Ao CRIAR um chamado no seu sistema — pelo formulário OU pelo assistente Leo. */
+export function abrirChamado(c: {
+  id: string;                    // id do chamado no seu sistema (vira external_ref)
+  titulo: string;
+  descricao?: string;
+  prioridade?: 'baixa' | 'média' | 'alta' | 'urgente';
+  categoria?: string;
+  cliente?: { nome?: string; email?: string; telefone?: string; empresa?: string };
+  viaLeo?: boolean;
+  resumoLeo?: string;
+  conversaLeo?: { role: 'cliente' | 'leo'; text: string }[];
+}) {
+  return iax('/chamados', {
+    method: 'POST',
+    body: JSON.stringify({
+      external_ref: c.id,
+      title: c.titulo,
+      description: c.descricao ?? '',
+      priority: c.prioridade ?? 'média',
+      category: c.categoria ?? 'Suporte',
+      requester: { name: c.cliente?.nome ?? '', email: c.cliente?.email ?? '', phone: c.cliente?.telefone ?? '', company: c.cliente?.empresa ?? '' },
+      channel: c.viaLeo ? 'leo' : 'manual',
+      ...(c.resumoLeo ? { ai_summary: c.resumoLeo } : {}),
+      ...(c.conversaLeo?.length ? { conversation: c.conversaLeo } : {}),
+    }),
+  }); // → { id, number, status, ... }  (201 criado · 200 já existia: pode repetir sem duplicar)
+}
+
+/** 2) Quando o CLIENTE escrever no chat do chamado no seu sistema. Usa o seu próprio id (ref:). */
+export function enviarMensagemDoCliente(idLocal: string, texto: string, autor = '') {
+  return iax(`/chamados/ref:${encodeURIComponent(idLocal)}/mensagens`, {
+    method: 'POST',
+    body: JSON.stringify({ body: texto, author_name: autor }),
+  });
+}
+
+/** 3) Reserva: se o webhook ficar fora do ar, busque o que faltou (ex.: a cada 5 minutos). */
+export async function sincronizarRespostas(cursor: number, salvar: (ev: any) => Promise<void>) {
+  let after = cursor;
+  for (;;) {
+    const r = await fetch(`${IAX_API}/notificacoes?after=${after}&limit=100`, { headers: { Authorization: `Bearer ${KEY}` } });
+    const { data, next_cursor, has_more } = await r.json();
+    for (const ev of data) await salvar(ev); // ev.id é único: ignore se já existir
+    after = next_cursor;
+    if (!has_more) return after; // guarde em iax_funil_sync.cursor
+  }
+}

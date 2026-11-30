@@ -1,0 +1,29 @@
+Interligue o chat da Central de Suporte com o IAX Funil (API de chamados da IAX). Tudo no SERVIDOR; nunca exponha chaves no navegador.
+
+Segredos (Supabase → Edge Functions → Secrets):
+- IAX_API_KEY = chave iax_live_... (já salva na tela "Conexão com o Funil de Chamados IAX")
+- IAX_WEBHOOK_SECRET = segredo whsec_... gerado no IAX Funil (Sistemas e chaves → Chat)
+URL base da API: __BASE__
+
+1. Banco: rode o SQL "Banco do seu sistema" desta documentação (tabelas iax_funil_links, iax_funil_mensagens, iax_funil_sync).
+
+2. Enviar chamado: SEMPRE que um chamado for criado — pelo formulário da Central de Suporte E TAMBÉM quando o assistente Leo abrir — chame POST {URL}/chamados com:
+   external_ref = id do chamado local, title, description, priority (baixa|média|alta|urgente), requester {name,email,phone,company},
+   channel = "leo" (se foi o Leo) ou "manual". Se foi o Leo, inclua ai_summary e conversation [{role:"cliente"|"leo", text}].
+   Grave em iax_funil_links o number e o id retornados. Pode repetir sem duplicar (external_ref).
+
+3. Mensagem do cliente: quando o cliente ou o atendente do FindFlow escrever no chat de um chamado, chame
+   POST {URL}/chamados/ref:{id do chamado local}/mensagens com { body, author_name }.
+
+4. Receber respostas (webhook): crie a Edge Function pública "iax-funil-webhook" (verify_jwt = false) com o código "Webhook" desta documentação.
+   Ela confere a assinatura X-IAX-Signature (HMAC-SHA256 de `${X-IAX-Timestamp}.${corpo}` com IAX_WEBHOOK_SECRET), grava em iax_funil_mensagens e:
+   - para cada evento kind = "mensagem": adiciona no chat do chamado local (external_ref) como "Equipe IAX" (author_name);
+   - atualiza o status local: novo/aberto → Aberto · em_andamento/aguardando_cliente → Em andamento · resolvido/fechado → Resolvido.
+   Responda 200 quando gravar; em erro responda 500 (o IAX Funil reenvia).
+
+5. Reserva: função agendada a cada 5 minutos que chama GET {URL}/notificacoes?after={iax_funil_sync.cursor} e aplica o mesmo tratamento,
+   ignorando eventos cujo id já está em iax_funil_mensagens; salve next_cursor.
+
+6. Na tela do chamado (cliente e admin), mostre as mensagens de iax_funil_mensagens junto com as locais, em ordem de data, atualizando em tempo real.
+
+7. Me mostre a URL final da Edge Function para eu colar no IAX Funil.
