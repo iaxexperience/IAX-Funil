@@ -36,7 +36,7 @@ export async function authenticate(request: Request): Promise<{ client: ApiClien
   await supabaseAdmin.from('api_clients').update({ last_used_at: new Date().toISOString() }).eq('id', data.id);
   return { client: data };
 }
-export async function readJson(request: Request): Promise<{ body: unknown } | { response: Response }> {
+export async function readJson(request: Request, maxBytes = 512_000): Promise<{ body: unknown } | { response: Response }> {
   // Content-Type não é exigido: alguns clientes mandam text/plain com JSON no corpo.
   const reader = request.body?.getReader();
   if (!reader) return { response: apiError(400, 'invalid_json', 'Envie um corpo JSON válido.') };
@@ -46,7 +46,7 @@ export async function readJson(request: Request): Promise<{ body: unknown } | { 
     const result = await reader.read();
     if (result.done) break;
     size += result.value.byteLength;
-    if (size > 512_000) { await reader.cancel(); return { response: apiError(413, 'payload_too_large', 'Limite de 500 KB excedido.') }; }
+    if (size > maxBytes) { await reader.cancel(); return { response: apiError(413, 'payload_too_large', `Limite de ${Math.round(maxBytes / 1_000_000) || 0.5} MB excedido. Para arquivos grandes use POST /chamados/{id}/anexos.`) }; }
     chunks.push(result.value);
   }
   const bytes = new Uint8Array(size);
@@ -68,7 +68,7 @@ export async function createTicket(client: ApiClient, input: z.infer<typeof Crea
 }
 /** Grava origem (Leo/manual/API), resumo e conversa do Leo em metadata e cria o chamado. */
 export async function createTicketForSystem(system: string, input: z.infer<typeof CreateTicket>, extra: Record<string, unknown> = {}) {
-  const { channel, ai_summary, conversation, ...rest } = input;
+  const { channel, ai_summary, conversation, attachments: _attachments, ...rest } = input; // anexos são gravados à parte (Storage)
   const metadata = { ...rest.metadata, origem: channel, ...(ai_summary ? { resumo_leo: ai_summary } : {}), ...(conversation?.length ? { conversa_leo: conversation } : {}), ...extra };
   const description = rest.description || ai_summary || '';
   const { data, error } = await supabaseAdmin.rpc('support_create_ticket', { _system: system, _input: JSON.parse(JSON.stringify({ ...rest, description, metadata })) });
@@ -148,4 +148,60 @@ export async function evaluateTicket(client: ApiClient, ticket: Ticket, input: z
     .single();
   if (up.error) throw new Error(up.error.message);
   return { ticket: up.data as Ticket };
+}
+
+/* ---------------- Anexos ---------------- */
+/** Limite do corpo JSON quando há anexos em base64 (10 arquivos de até 10 MB cabem em multipart; em JSON, até ~25 MB). */
+export const JSON_WITH_ATTACHMENTS_MAX = 25_000_000;
+
+export function attachmentErrorResponse(error: unknown) {
+  if (error && typeof error === 'object' && 'code' in error && typeof (error as { code: unknown }).code === 'string' && String((error as { code: string }).code).startsWith('attachment')) {
+    const e = error as { code: string; message: string };
+    const status = e.code === 'attachment_too_large' ? 413 : e.code === 'attachments_not_configured' ? 503 : 422;
+    console.warn('[api/chamados] anexo recusado', e.code, e.message);
+    return apiError(status, e.code, e.message);
+  }
+  if (error && typeof error === 'object' && 'code' in error && (error as { code: string }).code === 'too_many_attachments') {
+    return apiError(422, 'too_many_attachments', (error as unknown as { message: string }).message);
+  }
+  return null;
+}
+
+/** Abre o chamado e grava os anexos na mensagem de abertura. Valida/baixa os anexos ANTES de criar o chamado. */
+export async function createTicketWithAttachments(client: ApiClient, input: z.infer<typeof CreateTicket>) {
+  const att = await import('./attachments.server');
+  const files = await att.resolveInputs(input.attachments);
+  const result = await createTicketForSystem(client.system, input);
+  let attachments: Awaited<ReturnType<typeof att.storeAttachments>> = [];
+  if (result.created && files.length) {
+    const { data: ev } = await supabaseAdmin.from('ticket_events').select('id').eq('ticket_id', result.ticket.id).eq('kind', 'criado').maybeSingle();
+    attachments = await att.storeAttachments(result.ticket.id, ev?.id ?? null, files, 'sistema');
+  }
+  return { ...result, attachments };
+}
+
+/** Mensagem do sistema de origem com anexos (texto opcional quando há anexo). */
+export async function addSystemMessageWithAttachments(client: ApiClient, ticket: Ticket, input: z.infer<typeof CreateMessage>) {
+  const att = await import('./attachments.server');
+  const files = await att.resolveInputs(input.attachments);
+  const body = input.body || `📎 ${files.length} anexo${files.length === 1 ? '' : 's'}`;
+  const event = await addSystemMessage(client, ticket, { ...input, body });
+  const attachments = await att.storeAttachments(ticket.id, event.id, files, 'sistema');
+  return { event, attachments };
+}
+
+/** Grava arquivos de um upload multipart como uma mensagem do sistema de origem. */
+export async function addSystemUpload(client: ApiClient, ticket: Ticket, files: File[], body: string, author: string) {
+  const att = await import('./attachments.server');
+  const ready = await att.fromFormFiles(files);
+  if (!ready.length) throw Object.assign(new Error('Envie pelo menos um arquivo no campo "file".'), { code: 'attachment_invalid' });
+  const text = body || `📎 ${ready.length} anexo${ready.length === 1 ? '' : 's'}`;
+  const event = await addSystemMessage(client, ticket, { body: text, author_name: author, attachments: undefined });
+  const attachments = await att.storeAttachments(ticket.id, event.id, ready, 'sistema');
+  return { event, attachments };
+}
+
+export async function ticketAttachmentsPublic(ticketId: string) {
+  const att = await import('./attachments.server');
+  return (await att.signedAttachments(ticketId)).map(att.publicAttachment);
 }

@@ -12,8 +12,8 @@ export const Route = createFileRoute("/api/public/v1/chamados/$id")({
         try {
           const ticket = await api.findTicket(auth.client, params.id);
           if (!ticket) return api.apiError(404, "not_found", "Chamado não encontrado para este sistema.");
-          const events = await api.ticketEvents(ticket.id);
-          return api.json({ data: api.publicTicket(ticket, events) });
+          const [events, attachments] = await Promise.all([api.ticketEvents(ticket.id), api.ticketAttachmentsPublic(ticket.id)]);
+          return api.json({ data: { ...api.publicTicket(ticket, events), attachments } }); // url assinada válida por 1 hora
         } catch (error) {
           console.error("[api/chamados] get", error);
           return api.apiError(500, "internal_error", "Não foi possível consultar o chamado.");

@@ -8,7 +8,7 @@ export const Route = createFileRoute("/api/public/v1/chamados/$id/mensagens")({
         const api = await import("@/features/support/api.server");
         const auth = await api.authenticate(request);
         if ("response" in auth) return auth.response;
-        const body = await api.readJson(request);
+        const body = await api.readJson(request, api.JSON_WITH_ATTACHMENTS_MAX);
         if ("response" in body) return body.response;
         const input = api.CreateMessage.safeParse(body.body);
         if (!input.success) {
@@ -25,10 +25,12 @@ export const Route = createFileRoute("/api/public/v1/chamados/$id/mensagens")({
             console.warn("[api/chamados] mensagem 409: chamado fechado", auth.client.system, `#${ticket.number}`);
             return api.apiError(409, "ticket_closed", "Este chamado está fechado. Abra um novo chamado.");
           }
-          const event = await api.addSystemMessage(auth.client, ticket, input.data);
-          console.log("[api/chamados] mensagem recebida", auth.client.system, `#${ticket.number}`, `status antes: ${ticket.status}`);
-          return api.json({ data: { id: event.id, kind: event.kind, body: event.body, created_at: event.created_at } }, 201);
+          const { event, attachments } = await api.addSystemMessageWithAttachments(auth.client, ticket, input.data);
+          console.log("[api/chamados] mensagem recebida", auth.client.system, `#${ticket.number}`, `status antes: ${ticket.status}`, attachments.length ? `${attachments.length} anexo(s)` : "");
+          return api.json({ data: { id: event.id, kind: event.kind, body: event.body, created_at: event.created_at, attachments: attachments.map((a) => ({ id: a.id, name: a.name, content_type: a.content_type, size_bytes: a.size_bytes })) } }, 201);
         } catch (error) {
+          const attErr = api.attachmentErrorResponse(error);
+          if (attErr) return attErr;
           console.error("[api/chamados] message", error);
           return api.apiError(500, "internal_error", "Não foi possível registrar a mensagem.");
         }

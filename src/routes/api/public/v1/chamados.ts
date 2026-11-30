@@ -26,7 +26,7 @@ export const Route = createFileRoute("/api/public/v1/chamados")({
         const api = await import("@/features/support/api.server");
         const auth = await api.authenticate(request);
         if ("response" in auth) return auth.response;
-        const body = await api.readJson(request);
+        const body = await api.readJson(request, api.JSON_WITH_ATTACHMENTS_MAX);
         if ("response" in body) return body.response;
         const input = api.CreateTicket.safeParse(body.body);
         if (!input.success) {
@@ -34,10 +34,12 @@ export const Route = createFileRoute("/api/public/v1/chamados")({
           return api.apiError(422, "invalid_body", "Dados do chamado inválidos.", api.zodDetails(input.error));
         }
         try {
-          const { ticket, created } = await api.createTicket(auth.client, input.data);
-          console.log("[api/chamados] recebido", auth.client.system, `#${ticket.number}`, created ? "novo" : "já existia");
-          return api.json({ data: api.publicTicket(ticket) }, created ? 201 : 200);
+          const { ticket, created, attachments } = await api.createTicketWithAttachments(auth.client, input.data);
+          console.log("[api/chamados] recebido", auth.client.system, `#${ticket.number}`, created ? "novo" : "já existia", attachments.length ? `${attachments.length} anexo(s)` : "");
+          return api.json({ data: { ...api.publicTicket(ticket), attachments: attachments.map((a) => ({ id: a.id, name: a.name, content_type: a.content_type, size_bytes: a.size_bytes })) } }, created ? 201 : 200);
         } catch (error) {
+          const attErr = api.attachmentErrorResponse(error);
+          if (attErr) return attErr;
           console.error("[api/chamados] create", error);
           return api.apiError(500, "internal_error", "Não foi possível abrir o chamado.");
         }
