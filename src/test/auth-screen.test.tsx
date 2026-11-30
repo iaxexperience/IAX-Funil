@@ -66,7 +66,9 @@ describe("AuthScreen", () => {
     expect(screen.getByRole("heading", { name: "Crie sua conta" })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Ana Silva" } });
     fireEvent.change(screen.getByLabelText("E-mail"), { target: { value: "ana@empresa.com" } });
-    fireEvent.change(screen.getByPlaceholderText("Mínimo de 8 caracteres"), { target: { value: "segredo123" } });
+    fireEvent.change(screen.getByPlaceholderText("Mínimo de 8 caracteres"), {
+      target: { value: "segredo123" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Criar conta" }));
 
     await waitFor(() => {
@@ -79,6 +81,8 @@ describe("AuthScreen", () => {
         },
       });
     });
-    expect(screen.getByRole("status")).toHaveTextContent("Enviamos um link de confirmação para ana@empresa.com");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Enviamos um link de confirmação para ana@empresa.com",
+    );
   });
 });
