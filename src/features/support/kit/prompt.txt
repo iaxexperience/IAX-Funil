@@ -19,6 +19,8 @@ URL base da API: __BASE__
    Ela confere a assinatura X-IAX-Signature (HMAC-SHA256 de `${X-IAX-Timestamp}.${corpo}` com IAX_WEBHOOK_SECRET), grava em iax_funil_mensagens e:
    - para cada evento kind = "mensagem": adiciona no chat do chamado local (external_ref) como "Equipe IAX" (author_name);
    - atualiza o status local: novo/aberto → Aberto · em_andamento/aguardando_cliente → Em andamento · resolvido → Resolvido (pede aprovação) · parcial → Parcialmente resolvido · reprovado → Reprovado · fechado → Fechado (chat trancado).
+   O STATUS DO IAX FUNIL SEMPRE VENCE: em todo webhook, sobrescreva o status local com ticket.status, inclusive REABRINDO um chamado
+   que está encerrado no FindFlow. Webhooks com "sync": true e events vazio servem só para isso (botão "Sincronizar status").
    Responda 200 quando gravar; em erro responda 500 (o IAX Funil reenvia).
 
 5. Aprovação do cliente (regra combinada):
@@ -30,6 +32,9 @@ URL base da API: __BASE__
    - Em "parcial" e "rejeitado" o IAX Funil REABRE o chamado sozinho e alerta o suporte: o chat continua aberto e o status vira Parcialmente resolvido / Reprovado.
    - Sem resposta em 24 h o IAX Funil encerra sozinho e envia status "fechado" pelo webhook: trancar o chat (não precisa de timer no FindFlow).
    - Chat com status "fechado" fica trancado (sem campo de resposta).
+   - NUNCA encerre um chamado só no banco do FindFlow: chame /avaliacao e espere o status "fechado" voltar pelo webhook (ou pela resposta 200).
+     Se /avaliacao responder erro, mantenha o chamado aberto e mostre o erro.
+   - A lista "Meus chamados" do Leo e da Central deve usar o status gravado a partir do IAX Funil.
    - O assistente Leo usa a MESMA chamada de avaliação (nunca só uma mensagem de texto): quando o cliente pedir para encerrar ou disser que resolveu
      → { "resultado": "aprovado" }; quando disser que não resolveu → { "resultado": "rejeitado", "comentario": "<o que o cliente disse>" };
      quando resolveu só uma parte → { "resultado": "parcial", "comentario": "..." }. O cliente pode encerrar a qualquer momento.

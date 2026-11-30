@@ -48,8 +48,12 @@ Deno.serve(async (req) => {
     id: e.id, local_ticket_id: localId, kind: e.kind, body: e.body, author_name: e.author_name,
     from_status: e.from_status, to_status: e.to_status, created_at: e.created_at,
   }));
-  const { error } = await db.from('iax_funil_mensagens').upsert(rows, { onConflict: 'id', ignoreDuplicates: true });
-  if (error) return new Response(error.message, { status: 500 }); // o IAX Funil tenta de novo depois
+  if (rows.length) {
+    const { error } = await db.from('iax_funil_mensagens').upsert(rows, { onConflict: 'id', ignoreDuplicates: true });
+    if (error) return new Response(error.message, { status: 500 }); // o IAX Funil tenta de novo depois
+  }
+  // events vazio + payload.sync = true → "Sincronizar status": só aplique ticket.status.
+  // O status do IAX Funil SEMPRE vence: sobrescreva o status local com t.status (inclusive reabrir um chamado que estava encerrado aqui).
 
   // >>> Integre com o SEU chat aqui (exemplo; ajuste nomes de tabela/colunas do seu sistema):
   // for (const e of payload.events) {
