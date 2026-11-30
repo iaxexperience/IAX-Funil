@@ -205,3 +205,40 @@ export async function deliveries(system: string) {
 }
 
 export { logDelivery };
+
+/** Reenvia o STATUS ATUAL dos chamados (o IAX Funil é a fonte da verdade). Corrige divergências,
+ *  ex.: o outro sistema fechou localmente um chamado que continua aberto aqui. */
+export async function resyncStatuses(system: string): Promise<{ sent: number; failed: number; error: string }> {
+  const hook = await getWebhook(system);
+  if (!hook?.url || !hook.secret) return { sent: 0, failed: 0, error: 'Salve a URL do webhook primeiro.' };
+  const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  const { data, error } = await (await db())
+    .from('tickets')
+    .select('id,number,external_ref,title,status,priority,updated_at')
+    .eq('system', system)
+    .or(`status.neq.fechado,updated_at.gte.${since}`)
+    .order('updated_at', { ascending: false })
+    .limit(200);
+  if (error) return { sent: 0, failed: 0, error: error.message };
+  let sent = 0;
+  let failed = 0;
+  let lastError = '';
+  for (const t of (data ?? []) as WebhookPayload['ticket'][]) {
+    const payload: WebhookPayload & { sync: true } = {
+      type: 'chamado.atualizado',
+      sync: true,
+      system,
+      sent_at: new Date().toISOString(),
+      ticket: { id: t.id, number: t.number, external_ref: t.external_ref, title: t.title, status: t.status, priority: t.priority },
+      events: [],
+    };
+    const r = await postSigned(hook.url, hook.secret, 'chamado.atualizado', payload);
+    if (r.ok) sent++;
+    else {
+      failed++;
+      lastError = r.error;
+    }
+  }
+  await logDelivery({ system, kind: 'sincronizar', events: sent, status: failed ? 0 : 200, ok: failed === 0, error: failed ? `${failed} falha(s): ${lastError}` : '', ms: 0 });
+  return { sent, failed, error: failed ? lastError : '' };
+}

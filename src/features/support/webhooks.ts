@@ -134,3 +134,17 @@ export const webhookPush = createServerFn({ method: 'POST' })
     const { deliverPending } = await w();
     return deliverPending(ticket.system as string);
   });
+
+/** Reenvia o status atual de todos os chamados do sistema (corrige divergências). */
+export const webhookResync = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ system: System }).parse(data))
+  .handler(async ({ data, context }) => {
+    if (!(await canManage(context.userId))) return { sent: 0, failed: 0, error: 'Sem permissão.' };
+    const { resyncStatuses } = await w();
+    try {
+      return await resyncStatuses(data.system);
+    } catch (error) {
+      return { sent: 0, failed: 0, error: error instanceof Error && error.message === 'missing_table' ? MISSING : 'Não foi possível sincronizar.' };
+    }
+  });

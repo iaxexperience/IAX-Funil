@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { CheckCircle2, CircleAlert, Copy, Loader2, PlugZap, RefreshCw, Save, Send } from 'lucide-react';
+import { CheckCircle2, CircleAlert, Copy, Loader2, PlugZap, RefreshCw, Repeat, Save, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { webhookInfo, webhookRetry, webhookSave, webhookTest, type WebhookTestResult } from './webhooks';
+import { webhookInfo, webhookResync, webhookRetry, webhookSave, webhookTest, type WebhookTestResult } from './webhooks';
 
 const when = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
@@ -26,7 +26,7 @@ export function WebhookDialog({ system, name, open, onOpenChange }: { system: st
   const [url, setUrl] = useState('');
   const [active, setActive] = useState(true);
   const [secret, setSecret] = useState('');
-  const [busy, setBusy] = useState<'' | 'save' | 'test' | 'retry' | 'rotate'>('');
+  const [busy, setBusy] = useState<'' | 'save' | 'test' | 'retry' | 'rotate' | 'sync'>('');
   const [test, setTest] = useState<WebhookTestResult | null>(null);
 
   useEffect(() => {
@@ -81,6 +81,19 @@ export function WebhookDialog({ system, name, open, onOpenChange }: { system: st
     }
   }
 
+  async function resync() {
+    setBusy('sync');
+    try {
+      const r = await webhookResync({ data: { system } });
+      if (r.error && !r.sent) toast.error(r.error);
+      else if (r.failed) toast.warning(`${r.sent} chamado(s) sincronizado(s), ${r.failed} com falha: ${r.error}`);
+      else toast.success(`Status de ${r.sent} chamado(s) enviado(s) para o ${name}.`);
+      await reload();
+    } finally {
+      setBusy('');
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="wh-dialog">
@@ -125,6 +138,7 @@ export function WebhookDialog({ system, name, open, onOpenChange }: { system: st
           <Button onClick={() => void save()} disabled={!!busy || !url}>{busy === 'save' ? <Loader2 className="animate-spin" size={15} /> : <Save size={15} />}Salvar</Button>
           <Button variant="outline" onClick={() => void runTest()} disabled={!!busy || !d?.configured}>{busy === 'test' ? <Loader2 className="animate-spin" size={15} /> : <PlugZap size={15} />}Testar</Button>
           <Button variant="outline" onClick={() => void retry()} disabled={!!busy || !d?.configured}>{busy === 'retry' ? <Loader2 className="animate-spin" size={15} /> : <Send size={15} />}Reenviar pendentes</Button>
+          <Button variant="outline" onClick={() => void resync()} disabled={!!busy || !d?.configured} title={`Reenvia ao ${name} o status atual de todos os chamados (o IAX Funil é a fonte da verdade)`}>{busy === 'sync' ? <Loader2 className="animate-spin" size={15} /> : <Repeat size={15} />}Sincronizar status</Button>
           <Button variant="ghost" onClick={() => void save(true)} disabled={!!busy || !d?.configured}>{busy === 'rotate' ? <Loader2 className="animate-spin" size={15} /> : <RefreshCw size={15} />}Gerar novo segredo</Button>
         </div>
 
@@ -141,7 +155,7 @@ export function WebhookDialog({ system, name, open, onOpenChange }: { system: st
                 {d.deliveries.map((x) => (
                   <li key={x.id} className={x.ok ? 'ok' : 'bad'}>
                     <span>{when(x.created_at)}</span>
-                    <span>{x.kind === 'ping' ? 'Teste' : `#${x.ticket_number} · ${x.events} evento(s)`}</span>
+                    <span>{x.kind === 'ping' ? 'Teste' : x.kind === 'sincronizar' ? `Sincronização · ${x.events} chamado(s)` : `#${x.ticket_number} · ${x.events} evento(s)`}</span>
                     <span>{x.ok ? `HTTP ${x.status}` : x.error || `HTTP ${x.status}`}</span>
                     <span>{x.ms} ms</span>
                   </li>
