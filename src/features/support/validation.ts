@@ -11,6 +11,15 @@ const nullToUndef = (v: unknown) => (v === null ? undefined : v);
 const str = (v: unknown) => (v === null || v === undefined ? undefined : typeof v === 'number' ? String(v) : v);
 const safeEmail = (v: unknown) => (typeof v === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) ? v.trim() : '');
 
+/** Anexo enviado por outro sistema: arquivo em base64 OU link https para o IAX Funil baixar (até 10 MB cada). */
+export const AttachmentInput = z.object({
+  name: z.preprocess((v) => (typeof v === 'string' && v.trim() ? v : 'arquivo'), z.string().trim().max(200)),
+  content_type: z.preprocess((v) => (v === null || v === '' ? undefined : v), z.string().trim().max(120).optional()),
+  data_base64: z.preprocess((v) => (v === null || v === '' ? undefined : v), z.string().max(14_500_000).optional()),
+  url: z.preprocess((v) => (v === null || v === '' ? undefined : v), z.string().trim().max(2000).optional()),
+}).refine((a) => Boolean(a.data_base64 || a.url), { message: 'Envie data_base64 ou url em cada anexo.' });
+const Attachments = z.preprocess((v) => (v === null ? undefined : v), z.array(AttachmentInput).max(10, 'No máximo 10 anexos por vez.').optional());
+
 export const CreateTicket = z.object({
   title: z.preprocess((v) => (typeof v === 'string' ? v.trim().slice(0, 200) : v), trimmed(200).min(3)),
   description: z.preprocess(str, trimmed(10_000).default('')),
@@ -28,6 +37,8 @@ export const CreateTicket = z.object({
   channel: z.preprocess((v) => { const k = plain(v); return typeof k === 'string' ? (channelAlias[k] ?? 'api') : undefined; }, z.enum(ticketChannels).default('api')),
   /** Resumo do problema escrito pelo Leo (opcional). */
   ai_summary: z.preprocess((v) => { const x = str(v); return typeof x === 'string' ? x.slice(0, 2000) : x; }, trimmed(2000).optional()).catch(undefined),
+  /** Imagens e arquivos (prints, PDFs…). */
+  attachments: Attachments,
   /** Conversa do cliente com o Leo antes de abrir o chamado (opcional, até 100 mensagens). */
   conversation: z
     .array(z.object({ role: z.preprocess((v) => roleAlias[String(plain(v))] ?? 'cliente', z.enum(['cliente', 'leo'])), text: z.preprocess((v) => (typeof v === 'string' ? v.slice(0, 4000) : v), trimmed(4000).min(1)), at: z.string().datetime({ offset: true }).optional().catch(undefined) }))
@@ -35,7 +46,9 @@ export const CreateTicket = z.object({
     .optional()
     .catch(undefined),
 });
-export const CreateMessage = z.object({ body: trimmed(10_000).min(1), author_name: trimmed(120).default('') });
+export const CreateMessage = z
+  .object({ body: z.preprocess((v) => (v === null || v === undefined ? '' : v), trimmed(10_000)), author_name: z.preprocess((v) => (v === null || v === undefined ? '' : v), trimmed(120)), attachments: Attachments })
+  .refine((m) => m.body.length > 0 || Boolean(m.attachments?.length), { message: 'Envie body (texto) ou pelo menos um anexo.', path: ['body'] });
 export const ListQuery = z.object({
   status: z.enum(ticketStatuses).optional(), external_ref: trimmed(120).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
