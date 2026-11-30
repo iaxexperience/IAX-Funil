@@ -543,6 +543,14 @@ function TicketDetail({
   const [triage, setTriage] = useState(false);
   const closed = t.status === "fechado";
   const owner = profiles.find((p) => p.id === t.assigned_to)?.name;
+  const evaluation = ((t.metadata ?? {}) as { avaliacao?: { resultado?: string; comentario?: string } }).avaliacao;
+  const autoCloseAt = t.status === "resolvido" && t.resolved_at ? new Date(new Date(t.resolved_at).getTime() + 24 * 3_600_000) : null;
+  const closedReason =
+    evaluation?.resultado === "aprovado"
+      ? "Cliente aprovou a solução. Chamado encerrado e chat trancado."
+      : evaluation?.resultado === "sem_resposta"
+        ? "Encerrado automaticamente: o cliente não respondeu em 24 horas. Chat trancado."
+        : "Chamado fechado. Chat trancado.";
 
   async function submit() {
     const text = body.trim();
@@ -703,9 +711,18 @@ function TicketDetail({
         }}
       >
         {closed ? (
-          <p className="ch-closed">Chamado fechado. Reabra mudando o status para responder.</p>
+          <p className="ch-closed">{closedReason} Para responder, reabra mudando o status.</p>
         ) : (
           <>
+            {autoCloseAt && (
+              <p className="ch-approval">
+                Aguardando aprovação do cliente em {t.system}. Se ele aprovar, o chamado fecha; se não aprovar, volta para Em andamento. Sem resposta,
+                fecha sozinho em {autoCloseAt.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}.
+              </p>
+            )}
+            {!autoCloseAt && evaluation?.resultado === "reprovado" && (
+              <p className="ch-approval warn">Cliente não aprovou a solução{evaluation.comentario ? `: "${evaluation.comentario}"` : "."}</p>
+            )}
             <textarea
               value={body}
               maxLength={10_000}

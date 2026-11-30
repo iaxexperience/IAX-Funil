@@ -26,6 +26,7 @@ import { Route as ApiPublicV1ChamadosRouteImport } from './routes/api/public/v1/
 import { Route as ApiPublicV1HealthRouteImport } from './routes/api/public/v1/health'
 import { Route as ApiPublicV1NotificacoesRouteImport } from './routes/api/public/v1/notificacoes'
 import { Route as ApiPublicV1ChamadosIdRouteImport } from './routes/api/public/v1/chamados.$id'
+import { Route as ApiPublicV1ChamadosIdAvaliacaoRouteImport } from './routes/api/public/v1/chamados.$id.avaliacao'
 import { Route as ApiPublicV1ChamadosIdMensagensRouteImport } from './routes/api/public/v1/chamados.$id.mensagens'
 
 const IndexRoute = IndexRouteImport.update({
@@ -113,6 +114,12 @@ const ApiPublicV1ChamadosIdRoute = ApiPublicV1ChamadosIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => ApiPublicV1ChamadosRoute,
 } as any)
+const ApiPublicV1ChamadosIdAvaliacaoRoute =
+  ApiPublicV1ChamadosIdAvaliacaoRouteImport.update({
+    id: '/avaliacao',
+    path: '/avaliacao',
+    getParentRoute: () => ApiPublicV1ChamadosIdRoute,
+  } as any)
 const ApiPublicV1ChamadosIdMensagensRoute =
   ApiPublicV1ChamadosIdMensagensRouteImport.update({
     id: '/mensagens',
@@ -138,6 +145,7 @@ export interface FileRoutesByFullPath {
   '/api/public/v1/health': typeof ApiPublicV1HealthRoute
   '/api/public/v1/notificacoes': typeof ApiPublicV1NotificacoesRoute
   '/api/public/v1/chamados/$id': typeof ApiPublicV1ChamadosIdRouteWithChildren
+  '/api/public/v1/chamados/$id/avaliacao': typeof ApiPublicV1ChamadosIdAvaliacaoRoute
   '/api/public/v1/chamados/$id/mensagens': typeof ApiPublicV1ChamadosIdMensagensRoute
 }
 export interface FileRoutesByTo {
@@ -158,6 +166,7 @@ export interface FileRoutesByTo {
   '/api/public/v1/health': typeof ApiPublicV1HealthRoute
   '/api/public/v1/notificacoes': typeof ApiPublicV1NotificacoesRoute
   '/api/public/v1/chamados/$id': typeof ApiPublicV1ChamadosIdRouteWithChildren
+  '/api/public/v1/chamados/$id/avaliacao': typeof ApiPublicV1ChamadosIdAvaliacaoRoute
   '/api/public/v1/chamados/$id/mensagens': typeof ApiPublicV1ChamadosIdMensagensRoute
 }
 export interface FileRoutesById {
@@ -179,6 +188,7 @@ export interface FileRoutesById {
   '/api/public/v1/health': typeof ApiPublicV1HealthRoute
   '/api/public/v1/notificacoes': typeof ApiPublicV1NotificacoesRoute
   '/api/public/v1/chamados/$id': typeof ApiPublicV1ChamadosIdRouteWithChildren
+  '/api/public/v1/chamados/$id/avaliacao': typeof ApiPublicV1ChamadosIdAvaliacaoRoute
   '/api/public/v1/chamados/$id/mensagens': typeof ApiPublicV1ChamadosIdMensagensRoute
 }
 export interface FileRouteTypes {
@@ -201,6 +211,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/health'
     | '/api/public/v1/notificacoes'
     | '/api/public/v1/chamados/$id'
+    | '/api/public/v1/chamados/$id/avaliacao'
     | '/api/public/v1/chamados/$id/mensagens'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -221,6 +232,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/health'
     | '/api/public/v1/notificacoes'
     | '/api/public/v1/chamados/$id'
+    | '/api/public/v1/chamados/$id/avaliacao'
     | '/api/public/v1/chamados/$id/mensagens'
   id:
     | '__root__'
@@ -241,6 +253,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/health'
     | '/api/public/v1/notificacoes'
     | '/api/public/v1/chamados/$id'
+    | '/api/public/v1/chamados/$id/avaliacao'
     | '/api/public/v1/chamados/$id/mensagens'
   fileRoutesById: FileRoutesById
 }
@@ -384,6 +397,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1ChamadosIdRouteImport
       parentRoute: typeof ApiPublicV1ChamadosRoute
     }
+    '/api/public/v1/chamados/$id/avaliacao': {
+      id: '/api/public/v1/chamados/$id/avaliacao'
+      path: '/avaliacao'
+      fullPath: '/api/public/v1/chamados/$id/avaliacao'
+      preLoaderRoute: typeof ApiPublicV1ChamadosIdAvaliacaoRouteImport
+      parentRoute: typeof ApiPublicV1ChamadosIdRoute
+    }
     '/api/public/v1/chamados/$id/mensagens': {
       id: '/api/public/v1/chamados/$id/mensagens'
       path: '/mensagens'
@@ -395,10 +415,12 @@ declare module '@tanstack/react-router' {
 }
 
 interface ApiPublicV1ChamadosIdRouteChildren {
+  ApiPublicV1ChamadosIdAvaliacaoRoute: typeof ApiPublicV1ChamadosIdAvaliacaoRoute
   ApiPublicV1ChamadosIdMensagensRoute: typeof ApiPublicV1ChamadosIdMensagensRoute
 }
 
 const ApiPublicV1ChamadosIdRouteChildren: ApiPublicV1ChamadosIdRouteChildren = {
+  ApiPublicV1ChamadosIdAvaliacaoRoute: ApiPublicV1ChamadosIdAvaliacaoRoute,
   ApiPublicV1ChamadosIdMensagensRoute: ApiPublicV1ChamadosIdMensagensRoute,
 }
 

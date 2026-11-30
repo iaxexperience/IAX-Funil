@@ -2,8 +2,8 @@
 import { z } from 'zod';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { sha256Hex, ticketOrigin, type ApiClient, type Ticket, type TicketEvent } from './model';
-export { CreateTicket, CreateMessage, ListQuery, NotificationQuery } from './validation';
-import type { CreateTicket, CreateMessage, ListQuery, NotificationQuery } from './validation';
+export { CreateTicket, CreateMessage, ListQuery, NotificationQuery, Evaluation } from './validation';
+import type { CreateTicket, CreateMessage, ListQuery, NotificationQuery, Evaluation } from './validation';
 
 export function json(body: unknown, status = 200) {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -108,8 +108,32 @@ export async function addSystemMessage(client: ApiClient, ticket: Ticket, input:
   return data as unknown as TicketEvent;
 }
 export async function notifications(client: ApiClient, q: z.infer<typeof NotificationQuery>) {
-  const { data, error } = await supabaseAdmin.from('ticket_events').select('*,tickets!inner(system,number,external_ref,status)').eq('tickets.system', client.system).eq('is_public', true).eq('author_type', 'equipe').gt('sequence', q.after).order('sequence').limit(q.limit);
+  const { data, error } = await supabaseAdmin.from('ticket_events').select('*,tickets!inner(system,number,external_ref,status)').eq('tickets.system', client.system).eq('is_public', true).or('author_type.eq.equipe,kind.eq.status').in('kind', ['mensagem', 'status']).gt('sequence', q.after).order('sequence').limit(q.limit);
   if (error) throw new Error(error.message);
   const rows = data ?? [];
   return { data: rows.map(e => ({ ...publicEvent(e as TicketEvent), number: e.tickets.number, external_ref: e.tickets.external_ref, status: e.tickets.status })), next_cursor: rows.at(-1)?.sequence ?? q.after, has_more: rows.length === q.limit };
+}
+
+/** Aprovação do cliente: aprovado → Fechado (chat trancado); não aprovado → Em andamento. */
+export async function evaluateTicket(client: ApiClient, ticket: Ticket, input: z.infer<typeof Evaluation>): Promise<{ ticket: Ticket } | { error: string; message: string }> {
+  const author = input.author_name || client.name;
+  const note = input.comentario ? `: ${input.comentario}` : '.';
+  const metadata = (ticket.metadata ?? {}) as Record<string, unknown>;
+  const avaliacao = { resultado: input.aprovado ? 'aprovado' : 'reprovado', em: new Date().toISOString(), ...(input.comentario ? { comentario: input.comentario } : {}) };
+  if (input.aprovado) {
+    if (ticket.status === 'fechado') return { ticket }; // repetir é seguro
+    if (ticket.status !== 'resolvido') return { error: 'not_resolved', message: 'Só é possível aprovar um chamado Resolvido.' };
+    const ev = await supabaseAdmin.from('ticket_events').insert({ ticket_id: ticket.id, kind: 'mensagem', author_type: 'sistema', author_name: author, body: `Cliente aprovou a solução${note}`, is_public: true });
+    if (ev.error) throw new Error(ev.error.message);
+    const up = await supabaseAdmin.from('tickets').update({ status: 'fechado', metadata: { ...metadata, avaliacao } as never }).eq('id', ticket.id).select('*').single();
+    if (up.error) throw new Error(up.error.message);
+    return { ticket: up.data as Ticket };
+  }
+  if (ticket.status === 'fechado') return { error: 'ticket_closed', message: 'Este chamado já foi encerrado. Abra um novo chamado.' };
+  if (ticket.status !== 'resolvido') return { error: 'not_resolved', message: 'Só é possível reprovar um chamado Resolvido.' };
+  // A mensagem do sistema já devolve o chamado para Em andamento.
+  await addSystemMessage(client, ticket, { body: `Cliente não aprovou a solução${note}`, author_name: author });
+  const up = await supabaseAdmin.from('tickets').update({ metadata: { ...metadata, avaliacao } as never }).eq('id', ticket.id).select('*').single();
+  if (up.error) throw new Error(up.error.message);
+  return { ticket: up.data as Ticket };
 }

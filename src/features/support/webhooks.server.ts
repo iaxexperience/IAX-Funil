@@ -140,7 +140,7 @@ export async function deliverPending(system: string): Promise<{ delivered: numbe
     .select('id,sequence,kind,body,author_name,from_status,to_status,created_at,tickets!inner(id,number,external_ref,title,status,priority,system)')
     .eq('tickets.system', system)
     .eq('is_public', true)
-    .eq('author_type', 'equipe')
+    .or('author_type.eq.equipe,kind.eq.status') // respostas da equipe + toda mudança de status (inclui aprovação e encerramento automático)
     .in('kind', ['mensagem', 'status'])
     .gt('sequence', hook.last_sequence)
     .order('sequence')

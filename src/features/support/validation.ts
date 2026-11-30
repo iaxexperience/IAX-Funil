@@ -46,3 +46,16 @@ export const NotificationQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 export const ClientInput = z.object({ system: z.string().regex(/^[a-z0-9][a-z0-9-]{1,39}$/), name: trimmed(120).min(2) });
+
+/** Avaliação do cliente sobre a solução (chamado Resolvido). Aceita variações comuns. */
+export const Evaluation = z.object({
+  aprovado: z.preprocess((v) => {
+    if (typeof v === 'boolean') return v;
+    const k = typeof v === 'string' ? v.trim().toLowerCase() : v;
+    if (k === 'true' || k === 'sim' || k === 'aprovado' || k === '1' || k === 1) return true;
+    if (k === 'false' || k === 'nao' || k === 'não' || k === 'reprovado' || k === '0' || k === 0) return false;
+    return v;
+  }, z.boolean()),
+  comentario: z.preprocess((v) => (v === null ? undefined : v), z.string().trim().max(2000).optional()),
+  author_name: z.preprocess((v) => (v === null ? undefined : v), z.string().trim().max(120).optional()),
+});
