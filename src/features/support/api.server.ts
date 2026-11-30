@@ -125,15 +125,15 @@ export async function evaluateTicket(client: ApiClient, ticket: Ticket, input: z
   const avaliacao = { resultado: input.resultado, em: new Date().toISOString(), ...(input.comentario ? { comentario: input.comentario } : {}) };
   if (input.resultado === 'aprovado') {
     if (ticket.status === 'fechado') return { ticket }; // repetir é seguro
-    if (ticket.status !== 'resolvido') return { error: 'not_resolved', message: 'Só é possível avaliar um chamado Resolvido.' };
-    const ev = await supabaseAdmin.from('ticket_events').insert({ ticket_id: ticket.id, kind: 'mensagem', author_type: 'sistema', author_name: author, body: `✅ Cliente aprovou a solução${note}`, is_public: true });
+    // Resolvido → aprovação da solução. Outro status → o cliente (ou o Leo, a pedido dele) encerrou o chamado.
+    const text = ticket.status === 'resolvido' ? `✅ Cliente aprovou a solução${note}` : `✅ Cliente encerrou o chamado${note}`;
+    const ev = await supabaseAdmin.from('ticket_events').insert({ ticket_id: ticket.id, kind: 'mensagem', author_type: 'sistema', author_name: author, body: text, is_public: true });
     if (ev.error) throw new Error(ev.error.message);
     const up = await supabaseAdmin.from('tickets').update({ status: 'fechado', metadata: { ...metadata, avaliacao } as never }).eq('id', ticket.id).select('*').single();
     if (up.error) throw new Error(up.error.message);
     return { ticket: up.data as Ticket };
   }
   if (ticket.status === 'fechado') return { error: 'ticket_closed', message: 'Este chamado já foi encerrado. Abra um novo chamado.' };
-  if (ticket.status !== 'resolvido') return { error: 'not_resolved', message: 'Só é possível avaliar um chamado Resolvido.' };
   const label = input.resultado === 'parcial' ? '⚠️ Cliente aprovou EM PARTES' : '❌ Cliente REJEITOU a solução';
   // A mensagem do sistema reabre o chamado (Resolvido → Em andamento) e gera o alerta no sino do suporte.
   await addSystemMessage(client, ticket, { body: `${label}${note} Chamado reaberto automaticamente.`, author_name: author });

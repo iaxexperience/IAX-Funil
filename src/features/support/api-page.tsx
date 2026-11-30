@@ -548,8 +548,8 @@ Content-Type: application/json`}</Code>
               ]}
             />
             <p className="apd-muted">
-              Respostas: <code>200</code> com o chamado atualizado · <code>409 not_resolved</code> se o chamado não está Resolvido · <code>409 ticket_closed</code> se
-              já foi encerrado. Repetir a aprovação é seguro. Se o cliente escrever no chat de um chamado Resolvido, ele também volta para Em andamento.
+              Respostas: <code>200</code> com o chamado atualizado · <code>409 ticket_closed</code> se já foi encerrado. O cliente (ou o Leo, a pedido dele) também pode
+              encerrar a qualquer momento com <code>{'{ "resultado": "aprovado" }'}</code>, mesmo antes de a equipe marcar Resolvido. Repetir a aprovação é seguro. Se o cliente escrever no chat de um chamado Resolvido, ele também volta para Em andamento.
             </p>
           </Section>
 
