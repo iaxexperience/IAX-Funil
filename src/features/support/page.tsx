@@ -24,6 +24,7 @@ import { Shell } from "@/features/sales/shared";
 import { useTicketNotices } from "./data";
 import { demoEvents, demoTickets } from "./demo";
 import { TriageDialog } from "./triage-panel";
+import { webhookPush } from "./webhooks";
 import { ChannelBadge, LeoContext, NewTicketDialog } from "./new-ticket";
 import {
   knownSystems,
@@ -231,7 +232,17 @@ export function SupportPage() {
       toast.error("Não foi possível atualizar o chamado.");
       return;
     }
+    if (patch.status && patch.status !== t.status) pushToSystem(t);
     await refresh();
+  }
+
+  /** Entrega na hora a resposta/status para o sistema que abriu o chamado (webhook). Nunca trava a tela. */
+  function pushToSystem(t: Ticket) {
+    void webhookPush({ data: { ticketId: t.id } })
+      .then((r) => {
+        if (r.error) toast.warning(`Não chegou em ${t.system} agora: ${r.error}. Será reenviado na próxima atualização.`);
+      })
+      .catch(() => undefined);
   }
 
   async function reply(t: Ticket, body: string, isPublic: boolean) {
@@ -277,7 +288,10 @@ export function SupportPage() {
       return false;
     }
     if (isPublic && t.status === "aberto") await updateTicket(t, { status: "em_andamento" });
-    else await refresh();
+    else {
+      if (isPublic) pushToSystem(t);
+      await refresh();
+    }
     return true;
   }
 

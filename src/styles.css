@@ -2433,3 +2433,21 @@ html:has(.sk) { scroll-behavior:smooth; scroll-padding-top:96px; }
 .gd-events { display:flex; flex-wrap:wrap; gap:6px; }
 .gd-events span { display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border:1px solid var(--border); border-radius:8px; font-size:12px; color:var(--muted-foreground); background:var(--background); }
 @media (max-width:900px) { .gd-card-head { flex-direction:column; } }
+
+/* Chat interligado (webhook de chamados) */
+.wh-dialog { max-width:640px; display:flex; flex-direction:column; gap:12px; max-height:90vh; overflow-y:auto; }
+.wh-badge { display:inline-flex; align-items:center; padding:2px 8px; border-radius:20px; font-size:11.5px; font-weight:600; background:var(--muted); color:var(--muted-foreground); white-space:nowrap; max-width:260px; overflow:hidden; text-overflow:ellipsis; }
+.wh-badge.on { background:oklch(0.94 0.06 150); color:oklch(0.42 0.13 150); }
+.wh-badge.bad { background:oklch(0.94 0.05 25); color:oklch(0.5 0.18 25); }
+.wh-secret { display:flex; flex-direction:column; align-items:flex-start; gap:6px; padding:12px; border-radius:10px; border:1px dashed oklch(0.75 0.12 85); background:oklch(0.98 0.03 85); font-size:13px; }
+.wh-secret code { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12.5px; word-break:break-all; padding:6px 8px; border-radius:6px; background:var(--card); border:1px solid var(--border); width:100%; }
+.wh-secret small { color:var(--muted-foreground); }
+.wh-muted { font-size:12.5px; color:var(--muted-foreground); }
+.wh-muted code, .wh-secret small code { font-family:ui-monospace,monospace; font-size:.9em; padding:1px 5px; border-radius:5px; background:var(--muted); }
+.wh-log { display:flex; flex-direction:column; gap:8px; border-top:1px solid var(--border); padding-top:10px; }
+.wh-log-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; font-size:13px; }
+.wh-log ul { margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:4px; }
+.wh-log li { display:grid; grid-template-columns:130px 1fr auto 60px; gap:8px; font-size:12px; padding:5px 8px; border-radius:7px; background:var(--muted); }
+.wh-log li.ok span:nth-child(3) { color:oklch(0.45 0.13 150); font-weight:600; }
+.wh-log li.bad span:nth-child(3) { color:oklch(0.5 0.18 25); font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media (max-width:560px) { .wh-log li { grid-template-columns:1fr auto; } }

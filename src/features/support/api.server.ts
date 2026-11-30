@@ -84,10 +84,16 @@ export async function listTickets(client: ApiClient, q: z.infer<typeof ListQuery
   if (error) throw new Error(error.message);
   return (data ?? []) as Ticket[];
 }
-export async function findTicket(client: ApiClient, id: string) {
-  const isNumber = /^\d{1,12}$/.test(id);
-  if (!isNumber && !z.uuid().safeParse(id).success) return null;
-  const { data, error } = await supabaseAdmin.from('tickets').select('*').eq('system', client.system).eq(isNumber ? 'number' : 'id', id).maybeSingle();
+/** Aceita o número (1012), o id (uuid) ou o id do seu sistema com o prefixo "ref:" (ex.: ref:FF-123). */
+export async function findTicket(client: ApiClient, rawId: string) {
+  const id = decodeURIComponent(rawId).trim();
+  const ref = /^ref:/i.test(id) ? id.slice(4).trim() : null;
+  const isNumber = !ref && /^\d{1,12}$/.test(id);
+  const isUuid = !ref && !isNumber && z.uuid().safeParse(id).success;
+  const column = ref ? 'external_ref' : isNumber ? 'number' : isUuid ? 'id' : 'external_ref';
+  const value = ref ?? id;
+  if (!value || value.length > 120) return null;
+  const { data, error } = await supabaseAdmin.from('tickets').select('*').eq('system', client.system).eq(column, value).maybeSingle();
   if (error) throw new Error(error.message);
   return data as Ticket | null;
 }
