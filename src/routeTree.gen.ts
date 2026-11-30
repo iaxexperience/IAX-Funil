@@ -13,12 +13,14 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AgendaRouteImport } from './routes/agenda'
 import { Route as ApiChamadosRouteImport } from './routes/api-chamados'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as CadastroRouteImport } from './routes/cadastro'
 import { Route as ChamadosRouteImport } from './routes/chamados'
 import { Route as CrmRouteImport } from './routes/crm'
 import { Route as FunilRouteImport } from './routes/funil'
 import { Route as GuardianRouteImport } from './routes/guardian'
 import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as IntegracoesRouteImport } from './routes/integracoes'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as RelatoriosRouteImport } from './routes/relatorios'
 import { Route as SiteRouteImport } from './routes/site'
 import { Route as UsuariosRouteImport } from './routes/usuarios'
@@ -49,6 +51,11 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CadastroRoute = CadastroRouteImport.update({
+  id: '/cadastro',
+  path: '/cadastro',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ChamadosRoute = ChamadosRouteImport.update({
   id: '/chamados',
   path: '/chamados',
@@ -77,6 +84,11 @@ const InboxRoute = InboxRouteImport.update({
 const IntegracoesRoute = IntegracoesRouteImport.update({
   id: '/integracoes',
   path: '/integracoes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RelatoriosRoute = RelatoriosRouteImport.update({
@@ -132,12 +144,14 @@ export interface FileRoutesByFullPath {
   '/agenda': typeof AgendaRoute
   '/api-chamados': typeof ApiChamadosRoute
   '/auth': typeof AuthRoute
+  '/cadastro': typeof CadastroRoute
   '/chamados': typeof ChamadosRoute
   '/crm': typeof CrmRoute
   '/funil': typeof FunilRoute
   '/guardian': typeof GuardianRoute
   '/inbox': typeof InboxRoute
   '/integracoes': typeof IntegracoesRoute
+  '/login': typeof LoginRoute
   '/relatorios': typeof RelatoriosRoute
   '/site': typeof SiteRoute
   '/usuarios': typeof UsuariosRoute
@@ -153,12 +167,14 @@ export interface FileRoutesByTo {
   '/agenda': typeof AgendaRoute
   '/api-chamados': typeof ApiChamadosRoute
   '/auth': typeof AuthRoute
+  '/cadastro': typeof CadastroRoute
   '/chamados': typeof ChamadosRoute
   '/crm': typeof CrmRoute
   '/funil': typeof FunilRoute
   '/guardian': typeof GuardianRoute
   '/inbox': typeof InboxRoute
   '/integracoes': typeof IntegracoesRoute
+  '/login': typeof LoginRoute
   '/relatorios': typeof RelatoriosRoute
   '/site': typeof SiteRoute
   '/usuarios': typeof UsuariosRoute
@@ -175,12 +191,14 @@ export interface FileRoutesById {
   '/agenda': typeof AgendaRoute
   '/api-chamados': typeof ApiChamadosRoute
   '/auth': typeof AuthRoute
+  '/cadastro': typeof CadastroRoute
   '/chamados': typeof ChamadosRoute
   '/crm': typeof CrmRoute
   '/funil': typeof FunilRoute
   '/guardian': typeof GuardianRoute
   '/inbox': typeof InboxRoute
   '/integracoes': typeof IntegracoesRoute
+  '/login': typeof LoginRoute
   '/relatorios': typeof RelatoriosRoute
   '/site': typeof SiteRoute
   '/usuarios': typeof UsuariosRoute
@@ -198,12 +216,14 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/api-chamados'
     | '/auth'
+    | '/cadastro'
     | '/chamados'
     | '/crm'
     | '/funil'
     | '/guardian'
     | '/inbox'
     | '/integracoes'
+    | '/login'
     | '/relatorios'
     | '/site'
     | '/usuarios'
@@ -219,12 +239,14 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/api-chamados'
     | '/auth'
+    | '/cadastro'
     | '/chamados'
     | '/crm'
     | '/funil'
     | '/guardian'
     | '/inbox'
     | '/integracoes'
+    | '/login'
     | '/relatorios'
     | '/site'
     | '/usuarios'
@@ -240,12 +262,14 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/api-chamados'
     | '/auth'
+    | '/cadastro'
     | '/chamados'
     | '/crm'
     | '/funil'
     | '/guardian'
     | '/inbox'
     | '/integracoes'
+    | '/login'
     | '/relatorios'
     | '/site'
     | '/usuarios'
@@ -262,12 +286,14 @@ export interface RootRouteChildren {
   AgendaRoute: typeof AgendaRoute
   ApiChamadosRoute: typeof ApiChamadosRoute
   AuthRoute: typeof AuthRoute
+  CadastroRoute: typeof CadastroRoute
   ChamadosRoute: typeof ChamadosRoute
   CrmRoute: typeof CrmRoute
   FunilRoute: typeof FunilRoute
   GuardianRoute: typeof GuardianRoute
   InboxRoute: typeof InboxRoute
   IntegracoesRoute: typeof IntegracoesRoute
+  LoginRoute: typeof LoginRoute
   RelatoriosRoute: typeof RelatoriosRoute
   SiteRoute: typeof SiteRoute
   UsuariosRoute: typeof UsuariosRoute
@@ -304,6 +330,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastro': {
+      id: '/cadastro'
+      path: '/cadastro'
+      fullPath: '/cadastro'
+      preLoaderRoute: typeof CadastroRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/chamados': {
@@ -346,6 +379,13 @@ declare module '@tanstack/react-router' {
       path: '/integracoes'
       fullPath: '/integracoes'
       preLoaderRoute: typeof IntegracoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/relatorios': {
@@ -445,12 +485,14 @@ const rootRouteChildren: RootRouteChildren = {
   AgendaRoute: AgendaRoute,
   ApiChamadosRoute: ApiChamadosRoute,
   AuthRoute: AuthRoute,
+  CadastroRoute: CadastroRoute,
   ChamadosRoute: ChamadosRoute,
   CrmRoute: CrmRoute,
   FunilRoute: FunilRoute,
   GuardianRoute: GuardianRoute,
   InboxRoute: InboxRoute,
   IntegracoesRoute: IntegracoesRoute,
+  LoginRoute: LoginRoute,
   RelatoriosRoute: RelatoriosRoute,
   SiteRoute: SiteRoute,
   UsuariosRoute: UsuariosRoute,
