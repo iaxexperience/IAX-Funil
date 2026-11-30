@@ -1,10 +1,14 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
-import { BookOpen, Check, Copy, KeyRound, ShieldCheck, Ticket, Bell, AlertTriangle, Code2, ListChecks, Send, Search, List, Bot, PenLine } from 'lucide-react';
+import { BookOpen, Check, Copy, KeyRound, ShieldCheck, Ticket, Bell, AlertTriangle, Code2, ListChecks, Send, Search, List, Bot, PenLine, MessagesSquare } from 'lucide-react';
 import { toast } from 'sonner';
 import { Shell } from '@/features/sales/shared';
 import { useSales } from '@/features/sales/data';
 import { ApiKeys } from './api-keys';
+import kitBanco from './kit/banco.sql.txt?raw';
+import kitWebhook from './kit/webhook.ts.txt?raw';
+import kitCliente from './kit/cliente.ts.txt?raw';
+import kitPrompt from './kit/prompt.txt?raw';
 import { knownSystems, priorityLabel, statusLabel, ticketPriorities, ticketStatuses } from './model';
 
 /* Tela de documentação da API de chamados: para os sistemas da IAX (FindFlow, Pulse…) abrirem chamados aqui. */
@@ -19,6 +23,7 @@ const sections = [
   { id: 'consultar', label: 'Consultar chamado', icon: Search },
   { id: 'mensagens', label: 'Enviar mensagem', icon: Send },
   { id: 'notificacoes', label: 'Receber respostas', icon: Bell },
+  { id: 'chat', label: 'Chats interligados', icon: MessagesSquare },
   { id: 'erros', label: 'Erros', icon: AlertTriangle },
   { id: 'exemplos', label: 'Exemplos de código', icon: Code2 },
   { id: 'checklist', label: 'Checklist', icon: ListChecks },
@@ -105,6 +110,7 @@ export function ApiDocsPage() {
   const { role, demo } = useSales();
   const canManageKeys = role === 'admin' || role === 'support';
   const [lang, setLang] = useState<'curl' | 'js' | 'python' | 'php'>('curl');
+  const [kit, setKit] = useState<'prompt' | 'banco' | 'webhook' | 'cliente'>('prompt');
   const origin = typeof window === 'undefined' ? 'https://SEU-DOMINIO' : window.location.origin;
   const base = `${origin}/api/public/v1`;
 
@@ -311,6 +317,22 @@ $chamado = $res->json('data'); // ['number' => 1012, 'status' => 'aberto', ...]`
   );
 
   const langLabel = { curl: 'cURL', js: 'JavaScript', python: 'Python', php: 'PHP' } as const;
+  const kitLabel = { prompt: 'Pedido para o Lovable', banco: 'Banco do seu sistema (SQL)', webhook: 'Webhook (Edge Function)', cliente: 'Código de envio (TypeScript)' } as const;
+  const kitText = { prompt: kitPrompt, banco: kitBanco, webhook: kitWebhook, cliente: kitCliente }[kit].replaceAll('__BASE__', base);
+  const webhookPayload = JSON.stringify(
+    {
+      type: 'chamado.atualizado',
+      system: 'findflow',
+      sent_at: '2026-11-29T21:30:05.120Z',
+      ticket: { id: '6f1c…', number: 1013, external_ref: 'FF-2026-000123', title: 'Notas fiscais não aparecem', status: 'em_andamento', priority: 'alta' },
+      events: [
+        { id: '9a2b…', sequence: 57, kind: 'status', body: '', author_name: 'Equipe IAX', from_status: 'aberto', to_status: 'em_andamento', created_at: '2026-11-29T21:30:01Z' },
+        { id: 'c41d…', sequence: 58, kind: 'mensagem', body: 'Olá! Já estamos verificando as notas.', author_name: 'Camila Andrade', from_status: null, to_status: null, created_at: '2026-11-29T21:30:04Z' },
+      ],
+    },
+    null,
+    2,
+  );
 
   return (
     <Shell area="API de chamados" onNew={() => document.getElementById('chaves')?.scrollIntoView({ behavior: 'smooth' })} newLabel="Gerar chave">
@@ -476,6 +498,10 @@ Content-Type: application/json`}</Code>
 
           <Section id="mensagens" title="Enviar mensagem">
             <Endpoint method="POST" path="/chamados/{id ou número}/mensagens" />
+            <p className="apd-muted">
+              Em <code>{'{id ou número}'}</code> você também pode usar o <b>id do seu próprio sistema</b> com o prefixo <code>ref:</code>, por exemplo{' '}
+              <code>/chamados/ref:FF-2026-000123/mensagens</code>. Assim não precisa guardar o número do IAX Funil.
+            </p>
             <p>
               Adiciona uma resposta do solicitante. Se o chamado estiver <code>aguardando_cliente</code> ou <code>resolvido</code>, ele volta para{' '}
               <code>em_andamento</code>. Chamados <code>fechado</code> retornam <code>409</code>: abra um novo.
@@ -503,6 +529,65 @@ Content-Type: application/json`}</Code>
               <li>Repita a cada 30–60 segundos (ou no intervalo que fizer sentido).</li>
             </ol>
             <Code label="Resposta 200">{notifResponse}</Code>
+          </Section>
+
+          <Section id="chat" title="Chats interligados (as duas direções)">
+            <p>
+              O chat do chamado no seu sistema e o chat aqui no IAX Funil ficam <b>ligados</b>: o que o cliente escreve lá aparece aqui, e o que a equipe
+              responde aqui aparece lá <b>na hora</b>, sem o seu sistema precisar ficar consultando.
+            </p>
+            <div className="apd-table-wrap">
+              <table className="apd-table">
+                <thead>
+                  <tr>
+                    <th>Quando</th>
+                    <th>Direção</th>
+                    <th>Como</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td>Chamado criado (formulário <b>ou Leo</b>)</td><td>Seu sistema → IAX Funil</td><td><code>POST /chamados</code> com <code>external_ref</code> = id local</td></tr>
+                  <tr><td>Cliente escreve no chat</td><td>Seu sistema → IAX Funil</td><td><code>{'POST /chamados/ref:{id local}/mensagens'}</code></td></tr>
+                  <tr><td>Equipe responde ou muda o status</td><td>IAX Funil → seu sistema</td><td><b>Webhook</b>: POST assinado na URL que você cadastrar</td></tr>
+                  <tr><td>Webhook fora do ar</td><td>Seu sistema → IAX Funil</td><td>Reserva: <code>{'GET /notificacoes?after=…'}</code> a cada 5 min</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <h3 className="apd-h3">Como ligar</h3>
+            <ol className="apd-steps">
+              <li>No seu sistema, rode o <b>Banco</b> e publique o <b>Webhook</b> (abas abaixo), ou cole o <b>Pedido para o Lovable</b> no projeto do seu sistema.</li>
+              <li>Aqui em <a href="#chaves">Sistemas e chaves</a>, clique no ícone de <b>Chat</b> do sistema, cole a URL do webhook e clique em <b>Salvar</b>.</li>
+              <li>Copie o <b>segredo</b> (<code>whsec_…</code>, aparece uma vez) e guarde no seu sistema como <code>IAX_WEBHOOK_SECRET</code>.</li>
+              <li>Clique em <b>Testar</b>: o seu sistema deve responder HTTP 200.</li>
+              <li>Abra um chamado novo pelo seu sistema, responda aqui e veja a resposta chegar lá.</li>
+            </ol>
+
+            <h3 className="apd-h3">O que o webhook recebe</h3>
+            <Fields
+              rows={[
+                ['X-IAX-Event', 'cabeçalho', 'chamado.atualizado (respostas/status) ou ping (botão Testar).'],
+                ['X-IAX-Timestamp', 'cabeçalho', 'Segundos Unix. Recuse se tiver mais de 5 minutos.'],
+                ['X-IAX-Signature', 'cabeçalho', 'sha256=HEX de HMAC-SHA256(segredo, "timestamp.corpo"). Recuse (401) se não bater.'],
+                ['ticket.external_ref', 'texto', 'O id do chamado no seu sistema: use para achar o chamado local.'],
+                ['events[]', 'lista', 'Em ordem. kind = mensagem (body, author_name) ou status (from_status → to_status). Use events[].id para não duplicar.'],
+              ]}
+            />
+            <Code label="Corpo do webhook (POST)">{webhookPayload}</Code>
+            <ul className="apd-check">
+              <li>Responda <b>2xx</b> quando gravar. Qualquer outra resposta (ou mais de 5 s) conta como falha: o IAX Funil guarda e reenvia na próxima atualização ou pelo botão <b>Reenviar pendentes</b>, sempre em ordem.</li>
+              <li>Mensagens que o seu sistema mandou para cá <b>não</b> voltam pelo webhook (sem eco). Notas internas da equipe também não são enviadas.</li>
+            </ul>
+
+            <h3 className="apd-h3">Kit pronto para o seu sistema</h3>
+            <div className="apd-tabs" role="tablist">
+              {(Object.keys(kitLabel) as (keyof typeof kitLabel)[]).map((k) => (
+                <button key={k} type="button" role="tab" aria-selected={kit === k} className={kit === k ? 'on' : ''} onClick={() => setKit(k)}>
+                  {kitLabel[k]}
+                </button>
+              ))}
+            </div>
+            <Code label={kitLabel[kit]}>{kitText}</Code>
           </Section>
 
           <Section id="erros" title="Erros">
@@ -558,7 +643,10 @@ Content-Type: application/json`}</Code>
               <li>Enviar <code>external_ref</code> com o id do chamado no seu sistema (evita duplicados em reenvios).</li>
               <li>Mapear a prioridade: {ticketPriorities.map((p) => priorityLabel[p]).join(', ')}.</li>
               <li>Tratar 401 (chave revogada), 422 (validação) e repetir 5xx com espera.</li>
-              <li>Agendar a leitura de <code>/notificacoes</code> e salvar o <code>next_cursor</code>.</li>
+              <li>Enviar também os chamados abertos pelo <b>Leo</b> (não só os do formulário), com <code>channel: "leo"</code>.</li>
+              <li>Enviar as mensagens do cliente para <code>{'/chamados/ref:{id local}/mensagens'}</code>.</li>
+              <li>Publicar o webhook, cadastrar a URL em <b>Sistemas e chaves → Chat</b> e clicar em <b>Testar</b> (veja <a href="#chat">Chats interligados</a>).</li>
+              <li>Reserva: agendar a leitura de <code>/notificacoes</code> e salvar o <code>next_cursor</code>.</li>
               <li>Mostrar ao seu usuário as respostas e o status vindos da IAX.</li>
               <li>Abrir um chamado de teste e conferir em <Link to="/chamados" search={{}}>Chamados</Link>.</li>
             </ul>
