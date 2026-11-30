@@ -29,9 +29,13 @@ export const Route = createFileRoute("/api/public/v1/chamados")({
         const body = await api.readJson(request);
         if ("response" in body) return body.response;
         const input = api.CreateTicket.safeParse(body.body);
-        if (!input.success) return api.apiError(422, "invalid_body", "Dados do chamado inválidos.", api.zodDetails(input.error));
+        if (!input.success) {
+          console.warn("[api/chamados] recusado (422)", auth.client.system, JSON.stringify(api.zodDetails(input.error)));
+          return api.apiError(422, "invalid_body", "Dados do chamado inválidos.", api.zodDetails(input.error));
+        }
         try {
           const { ticket, created } = await api.createTicket(auth.client, input.data);
+          console.log("[api/chamados] recebido", auth.client.system, `#${ticket.number}`, created ? "novo" : "já existia");
           return api.json({ data: api.publicTicket(ticket) }, created ? 201 : 200);
         } catch (error) {
           console.error("[api/chamados] create", error);

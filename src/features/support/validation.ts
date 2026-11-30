@@ -2,28 +2,38 @@ import { z } from 'zod';
 import { ticketChannels, ticketPriorities, ticketStatuses } from './model';
 
 const trimmed = (max: number) => z.string().trim().max(max);
+/* Tolerância: outros sistemas mandam variações comuns (sem acento, em inglês, nulos). Normaliza em vez de recusar. */
+const plain = (v: unknown) => (typeof v === 'string' ? v.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '') : v);
+const priorityAlias: Record<string, string> = { baixa: 'baixa', low: 'baixa', media: 'média', medio: 'média', normal: 'média', medium: 'média', alta: 'alta', high: 'alta', urgente: 'urgente', urgent: 'urgente', critica: 'urgente', critical: 'urgente' };
+const channelAlias: Record<string, string> = { leo: 'leo', assistente: 'leo', ia: 'leo', ai: 'leo', bot: 'leo', manual: 'manual', formulario: 'manual', form: 'manual', api: 'api', automatico: 'api' };
+const roleAlias: Record<string, string> = { cliente: 'cliente', user: 'cliente', usuario: 'cliente', customer: 'cliente', client: 'cliente', leo: 'leo', assistant: 'leo', assistente: 'leo', bot: 'leo', ai: 'leo', ia: 'leo' };
+const nullToUndef = (v: unknown) => (v === null ? undefined : v);
+const str = (v: unknown) => (v === null || v === undefined ? undefined : typeof v === 'number' ? String(v) : v);
+const safeEmail = (v: unknown) => (typeof v === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) ? v.trim() : '');
+
 export const CreateTicket = z.object({
-  title: trimmed(200).min(3),
-  description: trimmed(10_000).default(''),
-  category: trimmed(60).min(1).default('Suporte'),
-  priority: z.enum(ticketPriorities).default('média'),
-  external_ref: trimmed(120).min(1).optional(),
+  title: z.preprocess((v) => (typeof v === 'string' ? v.trim().slice(0, 200) : v), trimmed(200).min(3)),
+  description: z.preprocess(str, trimmed(10_000).default('')),
+  category: z.preprocess((v) => (v === null || v === '' ? undefined : v), trimmed(60).min(1).default('Suporte')),
+  priority: z.preprocess((v) => { const k = plain(v); return typeof k === 'string' ? (priorityAlias[k] ?? 'média') : undefined; }, z.enum(ticketPriorities).default('média')),
+  external_ref: z.preprocess((v) => { const x = str(v); return x === '' ? undefined : x; }, trimmed(120).min(1).optional()),
   requester: z.object({
-    name: trimmed(120).default(''),
-    email: z.union([z.string().trim().email().max(160), z.literal('')]).default(''),
-    phone: trimmed(40).default(''),
-    company: trimmed(160).default(''),
-  }).default({ name: '', email: '', phone: '', company: '' }),
-  metadata: z.record(z.string().max(100), z.unknown()).default({}),
+    name: z.preprocess((v) => str(v) ?? '', trimmed(120)),
+    email: z.preprocess(safeEmail, z.string().max(160)),
+    phone: z.preprocess((v) => str(v) ?? '', trimmed(40)),
+    company: z.preprocess((v) => str(v) ?? '', trimmed(160)),
+  }).default({ name: '', email: '', phone: '', company: '' }).catch({ name: '', email: '', phone: '', company: '' }),
+  metadata: z.preprocess(nullToUndef, z.record(z.string().max(100), z.unknown()).default({})).catch({}),
   /** Como o chamado foi aberto no sistema de origem: pelo assistente Leo, por formulário manual ou integração automática. */
-  channel: z.enum(ticketChannels).default('api'),
+  channel: z.preprocess((v) => { const k = plain(v); return typeof k === 'string' ? (channelAlias[k] ?? 'api') : undefined; }, z.enum(ticketChannels).default('api')),
   /** Resumo do problema escrito pelo Leo (opcional). */
-  ai_summary: trimmed(2000).optional(),
+  ai_summary: z.preprocess((v) => { const x = str(v); return typeof x === 'string' ? x.slice(0, 2000) : x; }, trimmed(2000).optional()).catch(undefined),
   /** Conversa do cliente com o Leo antes de abrir o chamado (opcional, até 100 mensagens). */
   conversation: z
-    .array(z.object({ role: z.enum(['cliente', 'leo']), text: trimmed(4000).min(1), at: z.string().datetime({ offset: true }).optional() }))
-    .max(100)
-    .optional(),
+    .array(z.object({ role: z.preprocess((v) => roleAlias[String(plain(v))] ?? 'cliente', z.enum(['cliente', 'leo'])), text: z.preprocess((v) => (typeof v === 'string' ? v.slice(0, 4000) : v), trimmed(4000).min(1)), at: z.string().datetime({ offset: true }).optional().catch(undefined) }))
+    .transform((list) => list.slice(-100))
+    .optional()
+    .catch(undefined),
 });
 export const CreateMessage = z.object({ body: trimmed(10_000).min(1), author_name: trimmed(120).default('') });
 export const ListQuery = z.object({
