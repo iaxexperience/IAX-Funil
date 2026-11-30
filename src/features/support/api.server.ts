@@ -14,6 +14,7 @@ export function apiError(status: number, code: string, message: string, details?
 export async function authenticate(request: Request): Promise<{ client: ApiClient } | { response: Response }> {
   const match = /^Bearer\s+(iax_live_[A-Za-z0-9]{40})$/.exec((request.headers.get('authorization') ?? '').trim());
   const key = match?.[1];
+  if (!key) { console.warn('[api/chamados] 401 sem chave válida no cabeçalho', request.method, new URL(request.url).pathname, (request.headers.get('authorization') ?? '').trim() ? 'formato inesperado' : 'cabeçalho ausente'); }
   if (!key) return { response: apiError(401, 'unauthorized', 'Envie a chave do sistema no cabeçalho Authorization: Bearer.') };
   const hash = await sha256Hex(key);
   let found;
@@ -29,13 +30,14 @@ export async function authenticate(request: Request): Promise<{ client: ApiClien
     console.error('[api/chamados] auth', error.code, error.message);
     return { response: apiError(503, 'unavailable', 'Serviço de chamados indisponível.') };
   }
+  if (!data?.active) console.warn('[api/chamados] 401', data ? `chave revogada (${data.system})` : 'chave não cadastrada', key.slice(0, 13));
   if (!data?.active) return { response: apiError(401, 'unauthorized', 'Chave inválida ou revogada.') };
   // Await: unconsumed query builders never execute and background work can be cancelled.
   await supabaseAdmin.from('api_clients').update({ last_used_at: new Date().toISOString() }).eq('id', data.id);
   return { client: data };
 }
 export async function readJson(request: Request): Promise<{ body: unknown } | { response: Response }> {
-  if (!(request.headers.get('content-type') ?? '').includes('application/json')) return { response: apiError(415, 'unsupported_media_type', 'Envie Content-Type: application/json.') };
+  // Content-Type não é exigido: alguns clientes mandam text/plain com JSON no corpo.
   const reader = request.body?.getReader();
   if (!reader) return { response: apiError(400, 'invalid_json', 'Envie um corpo JSON válido.') };
   const chunks: Uint8Array[] = [];
@@ -44,14 +46,14 @@ export async function readJson(request: Request): Promise<{ body: unknown } | { 
     const result = await reader.read();
     if (result.done) break;
     size += result.value.byteLength;
-    if (size > 64_000) { await reader.cancel(); return { response: apiError(413, 'payload_too_large', 'Limite de 64 KB excedido.') }; }
+    if (size > 512_000) { await reader.cancel(); return { response: apiError(413, 'payload_too_large', 'Limite de 500 KB excedido.') }; }
     chunks.push(result.value);
   }
   const bytes = new Uint8Array(size);
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
   try { return { body: JSON.parse(new TextDecoder().decode(bytes)) }; }
-  catch { return { response: apiError(400, 'invalid_json', 'JSON inválido.') }; }
+  catch { console.warn('[api/chamados] 400 JSON inválido'); return { response: apiError(400, 'invalid_json', 'JSON inválido.') }; }
 }
 export function zodDetails(error: z.ZodError) { return error.issues.map(i => ({ field: i.path.join('.'), message: i.message })); }
 export function publicEvent(e: TicketEvent) {

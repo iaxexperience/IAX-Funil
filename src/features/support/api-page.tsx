@@ -525,8 +525,8 @@ Content-Type: application/json`}</Code>
                     ['401', 'unauthorized', 'Chave ausente, inválida ou revogada.'],
                     ['404', 'not_found', 'Chamado não existe ou é de outro sistema.'],
                     ['409', 'ticket_closed', 'Mensagem em chamado fechado.'],
-                    ['413', 'payload_too_large', 'Corpo acima de 64 KB.'],
-                    ['415', 'unsupported_media_type', 'Faltou Content-Type: application/json.'],
+                    ['413', 'payload_too_large', 'Corpo acima de 500 KB.'],
+                    
                     ['422', 'invalid_body / invalid_query', 'Campos inválidos — veja details.'],
                     ['500 / 503', 'internal_error / unavailable', 'Falha temporária. Tente de novo com espera crescente (1s, 2s, 4s…).'],
                   ].map(([http, code, when]) => (
