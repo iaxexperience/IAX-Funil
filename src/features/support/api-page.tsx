@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
-import { BookOpen, Check, Copy, KeyRound, ShieldCheck, Ticket, Bell, AlertTriangle, Code2, ListChecks, Send, Search, List, Bot, PenLine, MessagesSquare } from 'lucide-react';
+import { BookOpen, Check, Copy, KeyRound, ShieldCheck, Ticket, Bell, AlertTriangle, Code2, ListChecks, Send, Search, List, Bot, PenLine, MessagesSquare, Paperclip } from 'lucide-react';
 import { toast } from 'sonner';
 import { Shell } from '@/features/sales/shared';
 import { useSales } from '@/features/sales/data';
@@ -22,6 +22,7 @@ const sections = [
   { id: 'listar', label: 'Listar chamados', icon: List },
   { id: 'consultar', label: 'Consultar chamado', icon: Search },
   { id: 'mensagens', label: 'Enviar mensagem', icon: Send },
+  { id: 'anexos', label: 'Anexos (imagens e arquivos)', icon: Paperclip },
   { id: 'aprovacao', label: 'Aprovação do cliente', icon: Check },
   { id: 'notificacoes', label: 'Receber respostas', icon: Bell },
   { id: 'chat', label: 'Chats interligados', icon: MessagesSquare },
@@ -516,6 +517,55 @@ Content-Type: application/json`}</Code>
             <Code label="Corpo">{`{ "body": "Testei de novo e o erro continua na linha 57.", "author_name": "Juliana Prado" }`}</Code>
           </Section>
 
+          <Section id="anexos" title="Anexos (imagens e arquivos)">
+            <p>
+              Prints, fotos, PDFs, planilhas e outros arquivos podem vir junto com o chamado ou com qualquer mensagem. A equipe vê as imagens em
+              miniatura e baixa os arquivos direto do chamado. Limite: <b>10 arquivos de até 10 MB</b> por envio.
+            </p>
+            <h3 className="apd-h3">1. Junto do chamado ou da mensagem (JSON)</h3>
+            <p>
+              Adicione <code>attachments</code> no corpo de <code>POST /chamados</code> ou de <code>POST /chamados/{'{id}'}/mensagens</code>. Cada anexo vai
+              em <b>base64</b> ou como <b>link https</b> (o IAX Funil baixa e guarda uma cópia). Na mensagem, o <code>body</code> pode ficar vazio quando houver anexo.
+            </p>
+            <Fields
+              rows={[
+                ['attachments[].name', 'texto (até 200)', 'Nome do arquivo com extensão, ex.: erro-tela.png.', 'obrigatório'],
+                ['attachments[].data_base64', 'texto', 'Conteúdo em base64 (aceita o prefixo data:image/png;base64,).'],
+                ['attachments[].url', 'https://…', 'Ou um link para baixar (ex.: link assinado do Storage). Válido por pelo menos 1 minuto.'],
+                ['attachments[].content_type', 'texto', 'Opcional. Ex.: image/png, application/pdf. Se faltar, é deduzido pela extensão.'],
+              ]}
+            />
+            <Code label="POST /chamados com anexos">{`{
+  "title": "Erro ao emitir nota",
+  "description": "Aparece a mensagem da imagem ao salvar.",
+  "external_ref": "FF-2026-000123",
+  "attachments": [
+    { "name": "erro.png", "data_base64": "iVBORw0KGgoAAAANSUhEUgAA..." },
+    { "name": "nota-123.pdf", "url": "https://seu-projeto.supabase.co/storage/v1/object/sign/anexos/nota-123.pdf?token=..." }
+  ]
+}`}</Code>
+            <h3 className="apd-h3">2. Upload direto (multipart), para arquivos grandes</h3>
+            <Endpoint method="POST" path="/chamados/{id, número ou ref:id-local}/anexos" />
+            <p>
+              Envie <code>multipart/form-data</code> com um ou mais arquivos no campo <code>file</code>, mais <code>body</code> (texto opcional) e{' '}
+              <code>author_name</code>. Cria uma mensagem com os arquivos.
+            </p>
+            <Code label="cURL">{`curl -X POST "${base}/chamados/ref:FF-2026-000123/anexos" \\
+  -H "Authorization: Bearer $IAX_API_KEY" \\
+  -F "file=@erro.png" -F "file=@nota-123.pdf" \\
+  -F "body=Seguem o print e a nota" -F "author_name=Juliana Prado"`}</Code>
+            <h3 className="apd-h3">Consultar anexos</h3>
+            <p>
+              <code>GET /chamados/{'{id}'}</code> e <code>GET /chamados/{'{id}'}/anexos</code> devolvem <code>attachments</code> com <code>url</code> assinada
+              (válida por 1 hora) e <code>event_id</code> (a mensagem a que o arquivo pertence).
+            </p>
+            <ul className="apd-check">
+              <li>Bloqueados por segurança: executáveis e scripts (.exe, .bat, .js, .sh, .html, .php…).</li>
+              <li>Erros: <code>413 attachment_too_large</code> (mais de 10 MB) · <code>422 attachment_type_blocked</code> · <code>422 attachment_download_failed</code> (link não abriu) · <code>422 too_many_attachments</code>.</li>
+              <li>Se um anexo falhar, o chamado <b>não</b> é criado: corrija e reenvie (o <code>external_ref</code> evita duplicar).</li>
+            </ul>
+          </Section>
+
           <Section id="aprovacao" title="Aprovação do cliente">
             <Endpoint method="POST" path="/chamados/{id, número ou ref:id-local}/avaliacao" />
             <p>
@@ -682,7 +732,7 @@ Content-Type: application/json`}</Code>
               <li>Mapear a prioridade: {ticketPriorities.map((p) => priorityLabel[p]).join(', ')}.</li>
               <li>Tratar 401 (chave revogada), 422 (validação) e repetir 5xx com espera.</li>
               <li>Enviar também os chamados abertos pelo <b>Leo</b> (não só os do formulário), com <code>channel: "leo"</code>.</li>
-              <li>Enviar as mensagens do cliente para <code>{'/chamados/ref:{id local}/mensagens'}</code>.</li>
+              <li>Enviar as mensagens do cliente para <code>{'/chamados/ref:{id local}/mensagens'}</code>, com os <b>anexos</b> (imagens e arquivos) em <code>attachments</code>.</li>
               <li>Ao receber <code>resolvido</code>, pedir a aprovação do cliente e chamar <code>/avaliacao</code>; ao receber <code>fechado</code>, trancar o chat.</li>
               <li>Publicar o webhook, cadastrar a URL em <b>Sistemas e chaves → Chat</b> e clicar em <b>Testar</b> (veja <a href="#chat">Chats interligados</a>).</li>
               <li>Reserva: agendar a leitura de <code>/notificacoes</code> e salvar o <code>next_cursor</code>.</li>

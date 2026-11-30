@@ -2463,3 +2463,15 @@ html:has(.sk) { scroll-behavior:smooth; scroll-padding-top:96px; }
 .ch-status.parcial { background:oklch(0.94 0.07 60); color:oklch(0.5 0.14 50); }
 .ch-status.reprovado { background:oklch(0.93 0.06 25); color:oklch(0.5 0.19 25); }
 .ch-alert-chip.ok { background:oklch(0.94 0.06 150); color:oklch(0.42 0.13 150); }
+
+/* Anexos dos chamados */
+.ch-attachments { display:flex; flex-direction:column; gap:6px; margin-top:8px; }
+.ch-att-images { display:flex; flex-wrap:wrap; gap:6px; }
+.ch-att-images a { display:block; width:112px; height:84px; border-radius:8px; overflow:hidden; border:1px solid var(--border); background:var(--muted); }
+.ch-att-images img { width:100%; height:100%; object-fit:cover; transition:transform .15s; }
+.ch-att-images a:hover img { transform:scale(1.04); }
+.ch-att-file { display:flex; align-items:center; gap:8px; max-width:360px; padding:7px 10px; border-radius:8px; border:1px solid var(--border); background:var(--card); font-size:12.5px; color:var(--foreground); text-decoration:none; }
+.ch-att-file:hover { border-color:var(--primary); }
+.ch-att-file svg { flex-shrink:0; color:var(--primary); }
+.ch-att-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+.ch-att-file small { color:var(--muted-foreground); white-space:nowrap; }

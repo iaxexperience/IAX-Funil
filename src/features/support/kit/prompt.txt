@@ -15,6 +15,12 @@ URL base da API: __BASE__
 3. Mensagem do cliente: quando o cliente ou o atendente do FindFlow escrever no chat de um chamado, chame
    POST {URL}/chamados/ref:{id do chamado local}/mensagens com { body, author_name }.
 
+3b. ANEXOS (imagens e arquivos): permita anexar prints, fotos, PDFs e planilhas no chat do chamado e na abertura (formulário e Leo).
+   Envie junto em "attachments": [{ "name": "erro.png", "data_base64": "<base64>" }] (ou { "name", "url": "<link assinado https do Storage>" })
+   tanto em POST /chamados quanto em POST /chamados/ref:{id}/mensagens (body pode ficar vazio quando houver anexo).
+   Arquivos grandes: POST {URL}/chamados/ref:{id}/anexos em multipart/form-data, campo "file" (um ou mais), "body" e "author_name".
+   Limite: 10 arquivos de até 10 MB por envio. Mostre erro amigável se a API responder 413/422.
+
 4. Receber respostas (webhook): crie a Edge Function pública "iax-funil-webhook" (verify_jwt = false) com o código "Webhook" desta documentação.
    Ela confere a assinatura X-IAX-Signature (HMAC-SHA256 de `${X-IAX-Timestamp}.${corpo}` com IAX_WEBHOOK_SECRET), grava em iax_funil_mensagens e:
    - para cada evento kind = "mensagem": adiciona no chat do chamado local (external_ref) como "Equipe IAX" (author_name);

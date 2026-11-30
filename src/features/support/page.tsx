@@ -25,6 +25,8 @@ import { useTicketNotices } from "./data";
 import { demoEvents, demoTickets } from "./demo";
 import { TriageDialog } from "./triage-panel";
 import { webhookPush } from "./webhooks";
+import { ticketAttachments, type TicketAttachment } from "./attachments";
+import { AttachmentList } from "./attachment-list";
 
 /** Alerta para o suporte quando o cliente aprovou em partes ou rejeitou (enquanto o chamado não for resolvido de novo). */
 function reopenedAlert(t: Ticket) {
@@ -122,6 +124,15 @@ export function SupportPage() {
     ? demoState.events.filter((e) => e.ticket_id === selected?.id)
     : (eventsQuery.data ?? []);
 
+  const attachmentsQuery = useQuery({
+    queryKey: ["support-attachments", selected?.id],
+    enabled: !demo && Boolean(selected),
+    refetchInterval: 30_000, // renova os links temporários
+    queryFn: () => ticketAttachments({ data: { ticketId: selected!.id } }),
+    retry: false,
+  });
+  const attachments = demo ? [] : (attachmentsQuery.data ?? []);
+
   // Tempo real: o Supabase avisa na hora quando um chamado ou mensagem chega/muda.
   // (A consulta a cada 5 s continua como reserva caso o tempo real esteja desligado.)
   useEffect(() => {
@@ -132,12 +143,14 @@ export function SupportPage() {
       timer = setTimeout(() => {
         void queryClient.invalidateQueries({ queryKey: ["support-tickets"] });
         void queryClient.invalidateQueries({ queryKey: ["support-events"] });
+        void queryClient.invalidateQueries({ queryKey: ["support-attachments"] });
       }, 150);
     };
     const channel = supabase
       .channel("chamados-ao-vivo")
       .on("postgres_changes", { event: "*", schema: "public", table: "tickets" }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "ticket_events" }, refresh)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "ticket_attachments" }, refresh)
       .subscribe();
     return () => {
       clearTimeout(timer);
@@ -513,6 +526,7 @@ export function SupportPage() {
               key={selected.id}
               ticket={selected}
               events={events}
+              attachments={attachments}
               loading={!demo && eventsQuery.isLoading}
               admin={canAssign}
               profiles={profiles}
@@ -547,6 +561,7 @@ export function SupportPage() {
 function TicketDetail({
   ticket: t,
   events,
+  attachments,
   loading,
   admin,
   profiles,
@@ -556,6 +571,7 @@ function TicketDetail({
 }: {
   ticket: Ticket;
   events: TicketEvent[];
+  attachments: TicketAttachment[];
   loading: boolean;
   admin: boolean;
   profiles: { id: string; name: string }[];
@@ -724,9 +740,22 @@ function TicketDetail({
                 <time>{when(e.created_at)}</time>
               </div>
               <p>{e.body || <i>Sem descrição.</i>}</p>
+              <AttachmentList items={attachments.filter((a) => a.event_id === e.id)} />
             </li>
           ),
         )}
+        {(() => {
+          const known = new Set(events.map((e) => e.id));
+          const loose = attachments.filter((a) => !a.event_id || !known.has(a.event_id));
+          return loose.length ? (
+            <li className="ch-event sistema">
+              <div className="ch-event-head">
+                <b>Anexos</b>
+              </div>
+              <AttachmentList items={loose} />
+            </li>
+          ) : null;
+        })()}
       </ol>
 
       <form

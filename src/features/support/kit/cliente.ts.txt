@@ -28,6 +28,7 @@ export function abrirChamado(c: {
   viaLeo?: boolean;
   resumoLeo?: string;
   conversaLeo?: { role: 'cliente' | 'leo'; text: string }[];
+  anexos?: Anexo[];              // prints, fotos, PDFs… (até 10 de 10 MB)
 }) {
   return iax('/chamados', {
     method: 'POST',
@@ -41,16 +42,44 @@ export function abrirChamado(c: {
       channel: c.viaLeo ? 'leo' : 'manual',
       ...(c.resumoLeo ? { ai_summary: c.resumoLeo } : {}),
       ...(c.conversaLeo?.length ? { conversation: c.conversaLeo } : {}),
+      ...(c.anexos?.length ? { attachments: c.anexos } : {}),
     }),
   }); // → { id, number, status, ... }  (201 criado · 200 já existia: pode repetir sem duplicar)
 }
 
-/** 2) Quando o CLIENTE escrever no chat do chamado no seu sistema. Usa o seu próprio id (ref:). */
-export function enviarMensagemDoCliente(idLocal: string, texto: string, autor = '') {
+/** Anexo: base64 (data_base64) OU link https que o IAX Funil consegue baixar (ex.: link assinado do Storage). */
+export type Anexo = { name: string; content_type?: string; data_base64?: string; url?: string };
+
+/** Converte um arquivo (File/Blob do upload do cliente) em anexo base64. */
+export async function arquivoParaAnexo(arquivo: File | Blob, nome = (arquivo as File).name ?? 'arquivo'): Promise<Anexo> {
+  const bytes = new Uint8Array(await arquivo.arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return { name: nome, content_type: arquivo.type || undefined, data_base64: btoa(bin) };
+}
+
+/** 2) Quando o CLIENTE escrever no chat do chamado no seu sistema (texto e/ou anexos). Usa o seu próprio id (ref:). */
+export function enviarMensagemDoCliente(idLocal: string, texto: string, autor = '', anexos: Anexo[] = []) {
   return iax(`/chamados/ref:${encodeURIComponent(idLocal)}/mensagens`, {
     method: 'POST',
-    body: JSON.stringify({ body: texto, author_name: autor }),
+    body: JSON.stringify({ body: texto, author_name: autor, ...(anexos.length ? { attachments: anexos } : {}) }),
   });
+}
+
+/** 2b) Arquivos grandes: upload direto (multipart), sem base64. */
+export async function enviarArquivos(idLocal: string, arquivos: (File | Blob)[], texto = '', autor = '') {
+  const form = new FormData();
+  for (const a of arquivos) form.append('file', a, (a as File).name ?? 'arquivo');
+  if (texto) form.append('body', texto);
+  if (autor) form.append('author_name', autor);
+  const res = await fetch(`${IAX_API}/chamados/ref:${encodeURIComponent(idLocal)}/anexos`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${KEY}` }, // sem Content-Type: o fetch monta o multipart
+    body: form,
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`IAX Funil ${res.status}: ${json?.error?.code ?? ''} ${json?.error?.message ?? ''}`);
+  return json.data;
 }
 
 /** 3) Botões do chat quando o chamado estiver RESOLVIDO: Aprovado · Aprovado em partes · Rejeitado.
