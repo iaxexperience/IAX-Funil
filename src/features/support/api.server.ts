@@ -114,26 +114,36 @@ export async function notifications(client: ApiClient, q: z.infer<typeof Notific
   return { data: rows.map(e => ({ ...publicEvent(e as TicketEvent), number: e.tickets.number, external_ref: e.tickets.external_ref, status: e.tickets.status })), next_cursor: rows.at(-1)?.sequence ?? q.after, has_more: rows.length === q.limit };
 }
 
-/** Aprovação do cliente: aprovado → Fechado (chat trancado); não aprovado → Em andamento. */
+/** Avaliação do cliente:
+ *  aprovado            → Fechado (chat trancado).
+ *  parcial / rejeitado → reabre (Em andamento), sobe a prioridade para pelo menos "alta" e alerta o suporte
+ *                        (sino de notificações + aviso no chamado). */
 export async function evaluateTicket(client: ApiClient, ticket: Ticket, input: z.infer<typeof Evaluation>): Promise<{ ticket: Ticket } | { error: string; message: string }> {
   const author = input.author_name || client.name;
   const note = input.comentario ? `: ${input.comentario}` : '.';
   const metadata = (ticket.metadata ?? {}) as Record<string, unknown>;
-  const avaliacao = { resultado: input.aprovado ? 'aprovado' : 'reprovado', em: new Date().toISOString(), ...(input.comentario ? { comentario: input.comentario } : {}) };
-  if (input.aprovado) {
+  const avaliacao = { resultado: input.resultado, em: new Date().toISOString(), ...(input.comentario ? { comentario: input.comentario } : {}) };
+  if (input.resultado === 'aprovado') {
     if (ticket.status === 'fechado') return { ticket }; // repetir é seguro
-    if (ticket.status !== 'resolvido') return { error: 'not_resolved', message: 'Só é possível aprovar um chamado Resolvido.' };
-    const ev = await supabaseAdmin.from('ticket_events').insert({ ticket_id: ticket.id, kind: 'mensagem', author_type: 'sistema', author_name: author, body: `Cliente aprovou a solução${note}`, is_public: true });
+    if (ticket.status !== 'resolvido') return { error: 'not_resolved', message: 'Só é possível avaliar um chamado Resolvido.' };
+    const ev = await supabaseAdmin.from('ticket_events').insert({ ticket_id: ticket.id, kind: 'mensagem', author_type: 'sistema', author_name: author, body: `✅ Cliente aprovou a solução${note}`, is_public: true });
     if (ev.error) throw new Error(ev.error.message);
     const up = await supabaseAdmin.from('tickets').update({ status: 'fechado', metadata: { ...metadata, avaliacao } as never }).eq('id', ticket.id).select('*').single();
     if (up.error) throw new Error(up.error.message);
     return { ticket: up.data as Ticket };
   }
   if (ticket.status === 'fechado') return { error: 'ticket_closed', message: 'Este chamado já foi encerrado. Abra um novo chamado.' };
-  if (ticket.status !== 'resolvido') return { error: 'not_resolved', message: 'Só é possível reprovar um chamado Resolvido.' };
-  // A mensagem do sistema já devolve o chamado para Em andamento.
-  await addSystemMessage(client, ticket, { body: `Cliente não aprovou a solução${note}`, author_name: author });
-  const up = await supabaseAdmin.from('tickets').update({ metadata: { ...metadata, avaliacao } as never }).eq('id', ticket.id).select('*').single();
+  if (ticket.status !== 'resolvido') return { error: 'not_resolved', message: 'Só é possível avaliar um chamado Resolvido.' };
+  const label = input.resultado === 'parcial' ? '⚠️ Cliente aprovou EM PARTES' : '❌ Cliente REJEITOU a solução';
+  // A mensagem do sistema reabre o chamado (Resolvido → Em andamento) e gera o alerta no sino do suporte.
+  await addSystemMessage(client, ticket, { body: `${label}${note} Chamado reaberto automaticamente.`, author_name: author });
+  const priority = ticket.priority === 'urgente' ? 'urgente' : 'alta';
+  const up = await supabaseAdmin
+    .from('tickets')
+    .update({ priority, metadata: { ...metadata, avaliacao: { ...avaliacao, alerta: true } } as never })
+    .eq('id', ticket.id)
+    .select('*')
+    .single();
   if (up.error) throw new Error(up.error.message);
   return { ticket: up.data as Ticket };
 }

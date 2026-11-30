@@ -47,15 +47,26 @@ export const NotificationQuery = z.object({
 });
 export const ClientInput = z.object({ system: z.string().regex(/^[a-z0-9][a-z0-9-]{1,39}$/), name: trimmed(120).min(2) });
 
-/** Avaliação do cliente sobre a solução (chamado Resolvido). Aceita variações comuns. */
-export const Evaluation = z.object({
-  aprovado: z.preprocess((v) => {
-    if (typeof v === 'boolean') return v;
-    const k = typeof v === 'string' ? v.trim().toLowerCase() : v;
-    if (k === 'true' || k === 'sim' || k === 'aprovado' || k === '1' || k === 1) return true;
-    if (k === 'false' || k === 'nao' || k === 'não' || k === 'reprovado' || k === '0' || k === 0) return false;
-    return v;
-  }, z.boolean()),
-  comentario: z.preprocess((v) => (v === null ? undefined : v), z.string().trim().max(2000).optional()),
-  author_name: z.preprocess((v) => (v === null ? undefined : v), z.string().trim().max(120).optional()),
-});
+/** Avaliação do cliente sobre a solução (chamado Resolvido): aprovado | parcial | rejeitado. Aceita variações comuns. */
+const resultadoAlias: Record<string, 'aprovado' | 'parcial' | 'rejeitado'> = {
+  aprovado: 'aprovado', aprovar: 'aprovado', sim: 'aprovado', true: 'aprovado', ok: 'aprovado', approved: 'aprovado',
+  parcial: 'parcial', aprovado_em_partes: 'parcial', 'aprovado em partes': 'parcial', em_partes: 'parcial', partial: 'parcial',
+  rejeitado: 'rejeitado', rejeitar: 'rejeitado', reprovado: 'rejeitado', nao: 'rejeitado', 'não': 'rejeitado', false: 'rejeitado', rejected: 'rejeitado',
+};
+export const Evaluation = z
+  .object({
+    resultado: z.unknown().optional(),
+    aprovado: z.unknown().optional(),
+    comentario: z.preprocess((v) => (v === null ? undefined : v), z.string().trim().max(2000).optional()),
+    author_name: z.preprocess((v) => (v === null ? undefined : v), z.string().trim().max(120).optional()),
+  })
+  .transform((v, ctx) => {
+    const raw = v.resultado ?? v.aprovado;
+    const key = typeof raw === 'boolean' ? String(raw) : typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+    const resultado = resultadoAlias[key];
+    if (!resultado) {
+      ctx.addIssue({ code: 'custom', path: ['resultado'], message: 'Use resultado: "aprovado", "parcial" ou "rejeitado".' });
+      return z.NEVER;
+    }
+    return { resultado, comentario: v.comentario, author_name: v.author_name };
+  });
