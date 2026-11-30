@@ -44,10 +44,29 @@ Deno.serve(async (req) => {
     { onConflict: 'local_ticket_id' },
   );
 
-  const rows = payload.events.map((e: Record<string, unknown>) => ({
-    id: e.id, local_ticket_id: localId, kind: e.kind, body: e.body, author_name: e.author_name,
-    from_status: e.from_status, to_status: e.to_status, created_at: e.created_at,
-  }));
+  // Anexos da equipe: copia cada arquivo para o SEU Storage (o link recebido expira em 7 dias).
+  async function copiarAnexos(e: Record<string, any>) {
+    const saved: { name: string; content_type: string; size_bytes: number; path: string }[] = [];
+    for (const a of (e.attachments ?? []) as { id: string; name: string; content_type: string; size_bytes: number; url: string }[]) {
+      try {
+        const file = await fetch(a.url);
+        if (!file.ok) continue;
+        const path = `${localId}/${a.id}-${a.name.replace(/[^a-zA-Z0-9._-]+/g, '-')}`;
+        const up = await db.storage.from('iax-funil-anexos').upload(path, await file.arrayBuffer(), { contentType: a.content_type, upsert: true });
+        if (!up.error) saved.push({ name: a.name, content_type: a.content_type, size_bytes: a.size_bytes, path });
+      } catch { /* segue com os outros anexos */ }
+    }
+    return saved;
+  }
+
+  const rows = [];
+  for (const e of payload.events as Record<string, any>[]) {
+    rows.push({
+      id: e.id, local_ticket_id: localId, kind: e.kind, body: e.body, author_name: e.author_name,
+      from_status: e.from_status, to_status: e.to_status, created_at: e.created_at,
+      attachments: await copiarAnexos(e),
+    });
+  }
   if (rows.length) {
     const { error } = await db.from('iax_funil_mensagens').upsert(rows, { onConflict: 'id', ignoreDuplicates: true });
     if (error) return new Response(error.message, { status: 500 }); // o IAX Funil tenta de novo depois

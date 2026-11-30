@@ -12,7 +12,7 @@
    tenta de novo. O feed GET /notificacoes continua disponível como reserva. */
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-const TIMEOUT_MS = 5000;
+const TIMEOUT_MS = 15_000; // dá tempo do outro sistema copiar os anexos
 const BATCH = 100;
 
 export type WebhookRow = {
@@ -36,6 +36,8 @@ export type WebhookEvent = {
   from_status: string | null;
   to_status: string | null;
   created_at: string;
+  /** Imagens e arquivos da resposta (links assinados válidos por 7 dias: copie para o seu armazenamento). */
+  attachments: { id: string; event_id: string | null; name: string; content_type: string; size_bytes: number; url: string; created_at: string }[];
 };
 
 export type WebhookPayload = {
@@ -88,7 +90,7 @@ export async function postSigned(url: string, secret: string, event: string, pay
     return { ok: res.ok, status: res.status, error: res.ok ? '' : `HTTP ${res.status}${text ? `: ${text}` : ''}`, ms: Date.now() - started };
   } catch (error) {
     const timeout = error instanceof Error && /timeout|abort/i.test(error.name + error.message);
-    return { ok: false, status: 0, error: timeout ? 'Sem resposta em 5 s' : `Falha de rede${error instanceof Error ? `: ${error.message.slice(0, 120)}` : ''}`, ms: Date.now() - started };
+    return { ok: false, status: 0, error: timeout ? 'Sem resposta em 15 s' : `Falha de rede${error instanceof Error ? `: ${error.message.slice(0, 120)}` : ''}`, ms: Date.now() - started };
   }
 }
 
@@ -161,6 +163,8 @@ export async function deliverPending(system: string): Promise<{ delivered: numbe
   let delivered = 0;
   let lastError = '';
   let lastStatus: number | null = hook.last_status;
+  const { attachmentsByEvents } = await import('./attachments.server');
+  const filesOf = await attachmentsByEvents(rows.filter((r) => r.kind === 'mensagem').map((r) => r.id));
   for (const group of groups) {
     const t = group[0]!.tickets;
     const payload: WebhookPayload = {
@@ -170,7 +174,7 @@ export async function deliverPending(system: string): Promise<{ delivered: numbe
       ticket: { id: t.id, number: t.number, external_ref: t.external_ref, title: t.title, status: t.status, priority: t.priority },
       events: group.map((e) => ({
         id: e.id, sequence: e.sequence, kind: e.kind as 'mensagem' | 'status', body: e.body, author_name: e.author_name || 'Equipe IAX',
-        from_status: e.from_status, to_status: e.to_status, created_at: e.created_at,
+        from_status: e.from_status, to_status: e.to_status, created_at: e.created_at, attachments: filesOf.get(e.id) ?? [],
       })),
     };
     const r = await postSigned(hook.url, hook.secret, 'chamado.atualizado', payload);

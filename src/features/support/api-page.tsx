@@ -329,7 +329,10 @@ $chamado = $res->json('data'); // ['number' => 1012, 'status' => 'aberto', ...]`
       ticket: { id: '6f1c…', number: 1013, external_ref: 'FF-2026-000123', title: 'Notas fiscais não aparecem', status: 'em_andamento', priority: 'alta' },
       events: [
         { id: '9a2b…', sequence: 57, kind: 'status', body: '', author_name: 'Equipe IAX', from_status: 'aberto', to_status: 'em_andamento', created_at: '2026-11-29T21:30:01Z' },
-        { id: 'c41d…', sequence: 58, kind: 'mensagem', body: 'Olá! Já estamos verificando as notas.', author_name: 'Camila Andrade', from_status: null, to_status: null, created_at: '2026-11-29T21:30:04Z' },
+        {
+          id: 'c41d…', sequence: 58, kind: 'mensagem', body: 'Olá! Segue o passo a passo no print.', author_name: 'Camila Andrade', from_status: null, to_status: null, created_at: '2026-11-29T21:30:04Z',
+          attachments: [{ id: 'f9e1…', event_id: 'c41d…', name: 'passo-a-passo.png', content_type: 'image/png', size_bytes: 184320, url: 'https://…/storage/v1/object/sign/chamados-anexos/…?token=…', created_at: '2026-11-29T21:30:04Z' }],
+        },
       ],
     },
     null,
@@ -561,6 +564,10 @@ Content-Type: application/json`}</Code>
             </p>
             <ul className="apd-check">
               <li>Bloqueados por segurança: executáveis e scripts (.exe, .bat, .js, .sh, .html, .php…).</li>
+              <li>
+                Sentido de volta: quando a equipe anexa arquivos na resposta, eles chegam em <code>events[].attachments</code> no webhook e no{' '}
+                <code>/notificacoes</code> (veja <a href="#chat">Chats interligados</a>).
+              </li>
               <li>Erros: <code>413 attachment_too_large</code> (mais de 10 MB) · <code>422 attachment_type_blocked</code> · <code>422 attachment_download_failed</code> (link não abriu) · <code>422 too_many_attachments</code>.</li>
               <li>Se um anexo falhar, o chamado <b>não</b> é criado: corrija e reenvie (o <code>external_ref</code> evita duplicar).</li>
             </ul>
@@ -659,11 +666,12 @@ Content-Type: application/json`}</Code>
                 ['X-IAX-Signature', 'cabeçalho', 'sha256=HEX de HMAC-SHA256(segredo, "timestamp.corpo"). Recuse (401) se não bater.'],
                 ['ticket.external_ref', 'texto', 'O id do chamado no seu sistema: use para achar o chamado local.'],
                 ['events[]', 'lista', 'Em ordem. kind = mensagem (body, author_name) ou status (from_status → to_status). Use events[].id para não duplicar.'],
+                ['events[].attachments[]', 'lista', 'Imagens e arquivos que a equipe anexou na resposta: name, content_type, size_bytes e url assinada (válida por 7 dias). Copie para o seu armazenamento.'],
               ]}
             />
             <Code label="Corpo do webhook (POST)">{webhookPayload}</Code>
             <ul className="apd-check">
-              <li>Responda <b>2xx</b> quando gravar. Qualquer outra resposta (ou mais de 5 s) conta como falha: o IAX Funil guarda e reenvia na próxima atualização ou pelo botão <b>Reenviar pendentes</b>, sempre em ordem.</li>
+              <li>Responda <b>2xx</b> quando gravar. Qualquer outra resposta (ou mais de 15 s) conta como falha: o IAX Funil guarda e reenvia na próxima atualização ou pelo botão <b>Reenviar pendentes</b>, sempre em ordem.</li>
               <li>Mensagens que o seu sistema mandou para cá <b>não</b> voltam pelo webhook (sem eco). Notas internas da equipe também não são enviadas.</li>
             </ul>
 

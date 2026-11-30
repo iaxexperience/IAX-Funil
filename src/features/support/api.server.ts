@@ -111,7 +111,9 @@ export async function notifications(client: ApiClient, q: z.infer<typeof Notific
   const { data, error } = await supabaseAdmin.from('ticket_events').select('*,tickets!inner(system,number,external_ref,status)').eq('tickets.system', client.system).eq('is_public', true).or('author_type.eq.equipe,kind.eq.status').in('kind', ['mensagem', 'status']).gt('sequence', q.after).order('sequence').limit(q.limit);
   if (error) throw new Error(error.message);
   const rows = data ?? [];
-  return { data: rows.map(e => ({ ...publicEvent(e as TicketEvent), number: e.tickets.number, external_ref: e.tickets.external_ref, status: e.tickets.status })), next_cursor: rows.at(-1)?.sequence ?? q.after, has_more: rows.length === q.limit };
+  const { attachmentsByEvents } = await import('./attachments.server');
+  const filesOf = await attachmentsByEvents(rows.filter((e) => e.kind === 'mensagem').map((e) => e.id));
+  return { data: rows.map(e => ({ ...publicEvent(e as TicketEvent), number: e.tickets.number, external_ref: e.tickets.external_ref, status: e.tickets.status, attachments: filesOf.get(e.id) ?? [] })), next_cursor: rows.at(-1)?.sequence ?? q.after, has_more: rows.length === q.limit };
 }
 
 /** Avaliação do cliente:

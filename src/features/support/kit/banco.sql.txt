@@ -24,6 +24,13 @@ create table if not exists public.iax_funil_mensagens (
 );
 create index if not exists iax_funil_mensagens_ticket on public.iax_funil_mensagens (local_ticket_id, created_at);
 
+-- Anexos das respostas da equipe IAX: [{ name, content_type, size_bytes, path }] (cópia no seu Storage).
+alter table public.iax_funil_mensagens add column if not exists attachments jsonb not null default '[]';
+
+-- Bucket privado do SEU Storage onde o webhook guarda a cópia dos anexos (o link do IAX Funil expira em 7 dias).
+insert into storage.buckets (id, name, public) values ('iax-funil-anexos', 'iax-funil-anexos', false)
+on conflict (id) do nothing;
+
 -- 3) Cursor do feed /notificacoes (reserva, se o webhook ficar fora do ar).
 create table if not exists public.iax_funil_sync (
   id      int primary key default 1 check (id = 1),

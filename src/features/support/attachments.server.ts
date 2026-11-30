@@ -181,3 +181,24 @@ export async function signedAttachments(ticketId: string, expiresIn = 3600): Pro
 export function publicAttachment(a: SignedAttachment) {
   return { id: a.id, event_id: a.event_id, name: a.name, content_type: a.content_type, size_bytes: a.size_bytes, url: a.url, created_at: a.created_at };
 }
+
+/** Anexos agrupados por mensagem, com links assinados (padrão: 7 dias, para o outro sistema copiar). */
+export async function attachmentsByEvents(eventIds: string[], expiresIn = 7 * 86_400) {
+  const out = new Map<string, ReturnType<typeof publicAttachment>[]>();
+  if (!eventIds.length) return out;
+  try {
+    const client = await db();
+    const { data, error } = await client.from('ticket_attachments').select('*').in('event_id', eventIds).order('created_at');
+    if (error || !data?.length) return out;
+    const rows = data as AttachmentRow[];
+    const signed = await client.storage.from(BUCKET).createSignedUrls(rows.map((r) => r.storage_path), expiresIn);
+    const urlOf = new Map((signed.data ?? []).map((s) => [s.path, s.signedUrl]));
+    for (const { storage_path, ...r } of rows) {
+      const item = publicAttachment({ ...r, url: urlOf.get(storage_path) ?? '', is_image: r.content_type.startsWith('image/') });
+      out.set(r.event_id!, [...(out.get(r.event_id!) ?? []), item]);
+    }
+  } catch {
+    /* sem tabela de anexos: segue sem anexos */
+  }
+  return out;
+}

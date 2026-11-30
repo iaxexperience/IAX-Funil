@@ -2475,3 +2475,10 @@ html:has(.sk) { scroll-behavior:smooth; scroll-padding-top:96px; }
 .ch-att-file svg { flex-shrink:0; color:var(--primary); }
 .ch-att-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
 .ch-att-file small { color:var(--muted-foreground); white-space:nowrap; }
+
+.ch-pending-files { margin:6px 0 0; padding:0; list-style:none; display:flex; flex-wrap:wrap; gap:6px; }
+.ch-pending-files li { display:inline-flex; align-items:center; gap:6px; max-width:260px; padding:4px 6px 4px 9px; border-radius:20px; background:var(--muted); font-size:12px; }
+.ch-pending-files span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+.ch-pending-files small { color:var(--muted-foreground); }
+.ch-pending-files button { display:grid; place-items:center; width:20px; height:20px; border-radius:50%; color:var(--muted-foreground); }
+.ch-pending-files button:hover { background:var(--card); color:var(--destructive); }

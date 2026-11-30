@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getRouteApi } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -16,6 +16,8 @@ import {
   User,
   AlertTriangle,
   Inbox,
+  Paperclip,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -25,8 +27,8 @@ import { useTicketNotices } from "./data";
 import { demoEvents, demoTickets } from "./demo";
 import { TriageDialog } from "./triage-panel";
 import { webhookPush } from "./webhooks";
-import { ticketAttachments, type TicketAttachment } from "./attachments";
-import { AttachmentList } from "./attachment-list";
+import { teamAttach, ticketAttachments, type TicketAttachment } from "./attachments";
+import { AttachmentList, fileSize } from "./attachment-list";
 
 /** Alerta para o suporte quando o cliente aprovou em partes ou rejeitou (enquanto o chamado não for resolvido de novo). */
 function reopenedAlert(t: Ticket) {
@@ -266,7 +268,7 @@ export function SupportPage() {
       .catch(() => undefined);
   }
 
-  async function reply(t: Ticket, body: string, isPublic: boolean) {
+  async function reply(t: Ticket, body: string, isPublic: boolean, files: File[] = []) {
     if (demo) {
       setDemoState((d) => ({
         ...d,
@@ -301,12 +303,28 @@ export function SupportPage() {
         author_type: "equipe",
         author_id: user.id,
         author_name: name,
-        body,
+        body: body || `📎 ${files.length} anexo${files.length === 1 ? "" : "s"}`,
         is_public: isPublic,
-      });
+      })
+      .select("id")
+      .single();
     if (result.error) {
       toast.error("Não foi possível enviar a resposta.");
       return false;
+    }
+    // Anexos ANTES de avisar o sistema de origem, para o webhook já levar os arquivos.
+    if (files.length) {
+      const form = new FormData();
+      form.append("ticketId", t.id);
+      form.append("eventId", result.data.id);
+      for (const f of files) form.append("file", f, f.name);
+      try {
+        const up = await teamAttach({ data: form });
+        if (!up.ok) toast.error(`Resposta enviada, mas os anexos falharam: ${up.error}`);
+      } catch {
+        toast.error("Resposta enviada, mas os anexos falharam. Tente anexar de novo.");
+      }
+      void queryClient.invalidateQueries({ queryKey: ["support-attachments"] });
     }
     if (isPublic && t.status === "aberto") await updateTicket(t, { status: "em_andamento" });
     else {
@@ -532,7 +550,7 @@ export function SupportPage() {
               profiles={profiles}
               onBack={() => setSearch({ ticket: undefined })}
               onUpdate={(patch) => updateTicket(selected, patch)}
-              onReply={(body, pub) => reply(selected, body, pub)}
+              onReply={(body, pub, files) => reply(selected, body, pub, files)}
             />
           ) : (
             <section className="ch-detail ch-placeholder">
@@ -577,7 +595,7 @@ function TicketDetail({
   profiles: { id: string; name: string }[];
   onBack: () => void;
   onUpdate: (patch: Partial<Pick<Ticket, "status" | "priority" | "assigned_to">>) => Promise<void>;
-  onReply: (body: string, isPublic: boolean) => Promise<boolean>;
+  onReply: (body: string, isPublic: boolean, files: File[]) => Promise<boolean>;
 }) {
   const [body, setBody] = useState("");
   const [internal, setInternal] = useState(false);
@@ -594,13 +612,30 @@ function TicketDetail({
         ? "Encerrado automaticamente: o cliente não respondeu em 24 horas. Chat trancado."
         : "Chamado fechado. Chat trancado.";
 
+  const [files, setFiles] = useState<File[]>([]);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  function addFiles(list: FileList | File[]) {
+    const incoming = Array.from(list);
+    const tooBig = incoming.filter((f) => f.size > 10 * 1024 * 1024);
+    if (tooBig.length) toast.error(`Acima de 10 MB: ${tooBig.map((f) => f.name).join(", ")}`);
+    setFiles((cur) => {
+      const next = [...cur, ...incoming.filter((f) => f.size <= 10 * 1024 * 1024)];
+      if (next.length > 10) toast.error("No máximo 10 anexos por resposta.");
+      return next.slice(0, 10);
+    });
+  }
+
   async function submit() {
     const text = body.trim();
-    if (!text) return;
+    if (!text && !files.length) return;
     setSending(true);
-    const ok = await onReply(text, !internal);
+    const ok = await onReply(text, !internal, files);
     setSending(false);
-    if (ok) setBody("");
+    if (ok) {
+      setBody("");
+      setFiles([]);
+    }
   }
 
   return (
@@ -794,8 +829,51 @@ function TicketDetail({
               onKeyDown={(e) => {
                 if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void submit();
               }}
+              onPaste={(e) => {
+                // Colar um print (Ctrl+V) já anexa a imagem.
+                const pasted = Array.from(e.clipboardData.files);
+                if (pasted.length) {
+                  e.preventDefault();
+                  addFiles(pasted.map((f, i) => (f.name && f.name !== "image.png" ? f : new File([f], `print-${Date.now()}-${i + 1}.png`, { type: f.type || "image/png" }))));
+                }
+              }}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                if (e.dataTransfer.files.length) {
+                  e.preventDefault();
+                  addFiles(e.dataTransfer.files);
+                }
+              }}
             />
+            {files.length > 0 && (
+              <ul className="ch-pending-files">
+                {files.map((f, i) => (
+                  <li key={`${f.name}-${i}`}>
+                    <Paperclip size={13} />
+                    <span>{f.name}</span>
+                    <small>{fileSize(f.size)}</small>
+                    <button type="button" aria-label={`Remover ${f.name}`} onClick={() => setFiles((cur) => cur.filter((_, j) => j !== i))}>
+                      <X size={13} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
             <div className="ch-reply-bar">
+              <input
+                ref={fileInput}
+                type="file"
+                multiple
+                hidden
+                onChange={(e) => {
+                  if (e.target.files) addFiles(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+              <Button type="button" size="sm" variant="ghost" onClick={() => fileInput.current?.click()} title="Anexar imagens ou arquivos (ou cole um print com Ctrl+V)">
+                <Paperclip size={14} />
+                Anexar
+              </Button>
               <label className="ch-internal">
                 <input
                   type="checkbox"
@@ -805,7 +883,7 @@ function TicketDetail({
                 <Lock size={13} />
                 Nota interna
               </label>
-              <Button type="submit" size="sm" disabled={sending || !body.trim()}>
+              <Button type="submit" size="sm" disabled={sending || (!body.trim() && !files.length)}>
                 <Send size={14} />
                 {sending ? "Enviando…" : internal ? "Salvar nota" : "Responder"}
               </Button>
