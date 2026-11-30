@@ -22,6 +22,7 @@ const sections = [
   { id: 'listar', label: 'Listar chamados', icon: List },
   { id: 'consultar', label: 'Consultar chamado', icon: Search },
   { id: 'mensagens', label: 'Enviar mensagem', icon: Send },
+  { id: 'aprovacao', label: 'Aprovação do cliente', icon: Check },
   { id: 'notificacoes', label: 'Receber respostas', icon: Bell },
   { id: 'chat', label: 'Chats interligados', icon: MessagesSquare },
   { id: 'erros', label: 'Erros', icon: AlertTriangle },
@@ -515,6 +516,43 @@ Content-Type: application/json`}</Code>
             <Code label="Corpo">{`{ "body": "Testei de novo e o erro continua na linha 57.", "author_name": "Juliana Prado" }`}</Code>
           </Section>
 
+          <Section id="aprovacao" title="Aprovação do cliente">
+            <Endpoint method="POST" path="/chamados/{id, número ou ref:id-local}/avaliacao" />
+            <p>
+              Quando a equipe marca o chamado como <code>resolvido</code>, o seu sistema recebe o status pelo webhook e deve mostrar ao cliente um
+              alerta no chat: <b>&quot;Houve movimentação no seu chamado. O problema foi resolvido?&quot;</b> com três botões:{' '}
+              <b>Aprovado</b>, <b>Aprovado em partes</b> e <b>Rejeitado</b>.
+            </p>
+            <div className="apd-table-wrap">
+              <table className="apd-table">
+                <thead>
+                  <tr>
+                    <th>Resposta do cliente</th>
+                    <th>Chame</th>
+                    <th>Resultado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td>Aprovado</td><td><code>{'{ "resultado": "aprovado" }'}</code></td><td>Chamado <b>fechado</b>: o chat fica <b>trancado</b> dos dois lados.</td></tr>
+                  <tr><td>Aprovado em partes</td><td><code>{'{ "resultado": "parcial", "comentario": "Falta a nota 123" }'}</code></td><td><b>Reabre sozinho</b> (em_andamento), prioridade sobe para alta e o <b>suporte recebe um alerta</b>. Chat continua aberto.</td></tr>
+                  <tr><td>Rejeitado</td><td><code>{'{ "resultado": "rejeitado", "comentario": "Continua sem aparecer" }'}</code></td><td><b>Reabre sozinho</b> (em_andamento), prioridade sobe para alta e o <b>suporte recebe um alerta</b>. Chat continua aberto.</td></tr>
+                  <tr><td>Não respondeu em 24 h</td><td>(nada)</td><td>O IAX Funil <b>encerra sozinho</b> e envia o status <code>fechado</code> pelo webhook: tranque o chat.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <Fields
+              rows={[
+                ['resultado', 'aprovado | parcial | rejeitado', 'O botão que o cliente clicou.', 'obrigatório'],
+                ['comentario', 'texto (até 2.000)', 'O que faltou (peça ao cliente em "em partes" e "rejeitado").'],
+                ['author_name', 'texto (até 120)', 'Nome do cliente.'],
+              ]}
+            />
+            <p className="apd-muted">
+              Respostas: <code>200</code> com o chamado atualizado · <code>409 not_resolved</code> se o chamado não está Resolvido · <code>409 ticket_closed</code> se
+              já foi encerrado. Repetir a aprovação é seguro. Se o cliente escrever no chat de um chamado Resolvido, ele também volta para Em andamento.
+            </p>
+          </Section>
+
           <Section id="notificacoes" title="Receber respostas da equipe">
             <Endpoint method="GET" path="/notificacoes?after=0&limit=50" />
             <p>
@@ -645,6 +683,7 @@ Content-Type: application/json`}</Code>
               <li>Tratar 401 (chave revogada), 422 (validação) e repetir 5xx com espera.</li>
               <li>Enviar também os chamados abertos pelo <b>Leo</b> (não só os do formulário), com <code>channel: "leo"</code>.</li>
               <li>Enviar as mensagens do cliente para <code>{'/chamados/ref:{id local}/mensagens'}</code>.</li>
+              <li>Ao receber <code>resolvido</code>, pedir a aprovação do cliente e chamar <code>/avaliacao</code>; ao receber <code>fechado</code>, trancar o chat.</li>
               <li>Publicar o webhook, cadastrar a URL em <b>Sistemas e chaves → Chat</b> e clicar em <b>Testar</b> (veja <a href="#chat">Chats interligados</a>).</li>
               <li>Reserva: agendar a leitura de <code>/notificacoes</code> e salvar o <code>next_cursor</code>.</li>
               <li>Mostrar ao seu usuário as respostas e o status vindos da IAX.</li>

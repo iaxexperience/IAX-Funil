@@ -25,6 +25,13 @@ import { useTicketNotices } from "./data";
 import { demoEvents, demoTickets } from "./demo";
 import { TriageDialog } from "./triage-panel";
 import { webhookPush } from "./webhooks";
+
+/** Alerta para o suporte quando o cliente aprovou em partes ou rejeitou (enquanto o chamado não for resolvido de novo). */
+function reopenedAlert(t: Ticket) {
+  const r = ((t.metadata ?? {}) as { avaliacao?: { resultado?: string } }).avaliacao?.resultado;
+  if (t.status === "resolvido" || t.status === "fechado") return "";
+  return r === "parcial" ? "Aprovado em partes" : r === "rejeitado" ? "Rejeitado" : "";
+}
 import { ChannelBadge, LeoContext, NewTicketDialog } from "./new-ticket";
 import {
   knownSystems,
@@ -466,6 +473,11 @@ export function SupportPage() {
                       <span className="ch-item-meta">
                         <span className={`ch-status ${t.status}`}>{statusLabel[t.status]}</span>
                         <ChannelBadge metadata={t.metadata} />
+                        {reopenedAlert(t) && (
+                          <span className="ch-alert-chip" title="O cliente não aprovou a solução por completo">
+                            {reopenedAlert(t)}
+                          </span>
+                        )}
                         <span
                           className={`ch-prio ${t.priority === "média" ? "media" : t.priority}`}
                         >
@@ -720,8 +732,11 @@ function TicketDetail({
                 fecha sozinho em {autoCloseAt.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}.
               </p>
             )}
-            {!autoCloseAt && evaluation?.resultado === "reprovado" && (
-              <p className="ch-approval warn">Cliente não aprovou a solução{evaluation.comentario ? `: "${evaluation.comentario}"` : "."}</p>
+            {!autoCloseAt && (evaluation?.resultado === "parcial" || evaluation?.resultado === "rejeitado") && (
+              <p className="ch-approval alert" role="alert">
+                {evaluation.resultado === "parcial" ? "⚠️ Cliente aprovou EM PARTES" : "❌ Cliente REJEITOU a solução"}
+                {evaluation.comentario ? `: "${evaluation.comentario}"` : "."} O chamado foi reaberto automaticamente: responda o cliente.
+              </p>
             )}
             <textarea
               value={body}

@@ -53,7 +53,18 @@ export function enviarMensagemDoCliente(idLocal: string, texto: string, autor = 
   });
 }
 
-/** 3) Reserva: se o webhook ficar fora do ar, busque o que faltou (ex.: a cada 5 minutos). */
+/** 3) Botões do chat quando o chamado estiver RESOLVIDO: Aprovado · Aprovado em partes · Rejeitado.
+ *  "aprovado"  → o IAX Funil fecha o chamado (tranque o chat no seu sistema).
+ *  "parcial" / "rejeitado" → o IAX Funil REABRE sozinho e alerta o suporte (chat continua aberto).
+ *  Sem resposta em 24 h, o IAX Funil fecha sozinho e avisa pelo webhook (status "fechado"). */
+export function avaliarSolucao(idLocal: string, resultado: 'aprovado' | 'parcial' | 'rejeitado', comentario = '', autor = '') {
+  return iax(`/chamados/ref:${encodeURIComponent(idLocal)}/avaliacao`, {
+    method: 'POST',
+    body: JSON.stringify({ resultado, comentario, author_name: autor }),
+  });
+}
+
+/** 4) Reserva: se o webhook ficar fora do ar, busque o que faltou (ex.: a cada 5 minutos). */
 export async function sincronizarRespostas(cursor: number, salvar: (ev: any) => Promise<void>) {
   let after = cursor;
   for (;;) {

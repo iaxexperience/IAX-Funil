@@ -55,8 +55,10 @@ Deno.serve(async (req) => {
   // for (const e of payload.events) {
   //   if (e.kind === 'mensagem') await db.from('mensagens_suporte').insert({ chamado_id: localId, autor: 'Equipe IAX', texto: e.body, criado_em: e.created_at });
   // }
-  // const status = { novo: 'aberto', aberto: 'aberto', em_andamento: 'em_andamento', aguardando_cliente: 'em_andamento', resolvido: 'resolvido', fechado: 'resolvido' }[t.status];
+  // const status = { novo: 'aberto', aberto: 'aberto', em_andamento: 'em_andamento', aguardando_cliente: 'em_andamento', resolvido: 'resolvido', fechado: 'fechado' }[t.status];
   // await db.from('chamados_suporte').update({ status }).eq('id', localId);
+  // resolvido → alerta "Houve movimentação" + no chat os botões Aprovado / Aprovado em partes / Rejeitado (→ avaliarSolucao)
+  // fechado   → tranque o chat (sem campo de resposta)
 
   return Response.json({ ok: true });
 });
