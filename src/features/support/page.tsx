@@ -79,7 +79,7 @@ export function SupportPage() {
   const ticketsQuery = useQuery({
     queryKey: ["support-tickets", user?.id],
     enabled: !demo,
-    refetchInterval: 15_000,
+    refetchInterval: 5_000,
     queryFn: async () => {
       const result = await supabase
         .from("tickets")
@@ -99,7 +99,7 @@ export function SupportPage() {
 
   const eventsQuery = useQuery({
     queryKey: ["support-events", selected?.id],
-    enabled: !demo && Boolean(selected),
+    enabled: !demo && Boolean(selected), refetchInterval: 5_000,
     queryFn: async () => {
       const result = await supabase
         .from("ticket_events")
@@ -113,6 +113,29 @@ export function SupportPage() {
   const events = demo
     ? demoState.events.filter((e) => e.ticket_id === selected?.id)
     : (eventsQuery.data ?? []);
+
+  // Tempo real: o Supabase avisa na hora quando um chamado ou mensagem chega/muda.
+  // (A consulta a cada 5 s continua como reserva caso o tempo real esteja desligado.)
+  useEffect(() => {
+    if (demo || !user) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const refresh = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        void queryClient.invalidateQueries({ queryKey: ["support-tickets"] });
+        void queryClient.invalidateQueries({ queryKey: ["support-events"] });
+      }, 150);
+    };
+    const channel = supabase
+      .channel("chamados-ao-vivo")
+      .on("postgres_changes", { event: "*", schema: "public", table: "tickets" }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "ticket_events" }, refresh)
+      .subscribe();
+    return () => {
+      clearTimeout(timer);
+      void supabase.removeChannel(channel);
+    };
+  }, [demo, user, queryClient]);
 
   useEffect(() => {
     if (selected && !demo) void markRead(selected.id);
