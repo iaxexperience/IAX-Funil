@@ -15,10 +15,13 @@ describe("App routing", () => {
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
 
-  it("serves the landing page at / and the inbox at /inbox", () => {
+  it("serves the landing page at /, inbox at /inbox, and auth screens at /auth, /login, and /cadastro", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
 
     expect(router.matchRoutes("/").at(-1)?.routeId).toBe("/");
     expect(router.matchRoutes("/inbox").at(-1)?.routeId).toBe("/inbox");
+    expect(router.matchRoutes("/auth").at(-1)?.routeId).toBe("/auth");
+    expect(router.matchRoutes("/login").at(-1)?.routeId).toBe("/login");
+    expect(router.matchRoutes("/cadastro").at(-1)?.routeId).toBe("/cadastro");
   });
 });
